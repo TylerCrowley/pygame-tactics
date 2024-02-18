@@ -1,0 +1,58 @@
+Senior Project Design:
+
+Actions:
+- Can be done every turn
+	- Movement
+- Choose one per turn
+	- Combat
+		- Use any offensive weapons or spells
+	- Ability	
+		- Use unit specific or support focused actions
+	- Defend
+		- Decrease damage taken until its next turn
+
+Combat / Ability Tags:
+	- Range
+		- How far from the unit can it be used
+	- Accuracy
+		- How likely the attack is to hit its target
+	- Damage
+		- Damage dealt to any units within the range
+	- Type
+		- Type of the damage inflicted
+	- Effect
+		- Any other modification it makes to the units or tiles affected
+
+Unit Tags:
+- Combat Distance
+	- Melee
+	- Ranged
+- Combat Type
+	- Physical
+	- Arcane
+- Maneuverability
+	- Ground 
+	- Mounted
+	- Airborne
+- Special Units
+	- Commander 
+		- Not on the battlefield
+		- Provides passive buffs for their entire army
+	- Captian 
+		- On the battlefield
+		- Special abilites
+		- Area buffs
+
+Unit Stats:
+- Health
+	- How much damage a unit can take before it is defeated
+- Defense
+	- A units ability to evade incoming attacks
+- Movement
+	- How far a unit can move each turn
+- Speed
+	- How often each unit can take its turn
+- Weaknesses
+	- Damage types from which the unit takes increased damage
+- Resistances
+	- Damage types from whihc the unit takes decreases damage
