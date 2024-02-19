@@ -38,7 +38,7 @@ Unit Tags:
 	- Commander 
 		- Not on the battlefield
 		- Provides passive buffs for their entire army
-	- Captian 
+	- Captain 
 		- On the battlefield
 		- Special abilites
 		- Area buffs
@@ -46,8 +46,12 @@ Unit Tags:
 Unit Stats:
 - Health
 	- How much damage a unit can take before it is defeated
-- Defense
+- Dodge
 	- A units ability to evade incoming attacks
+- Physical Defense
+	- How much incoming Physical damage is reduced
+- Arcane Defense
+	- How much incoming Arcane damage is reduced
 - Movement
 	- How far a unit can move each turn
 - Speed
