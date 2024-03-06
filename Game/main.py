@@ -3,13 +3,21 @@ from pygame.locals import *
 
 # pygame setup
 pygame.init()
-pygame.display.set_caption('Senior Project (Title WIP)')
+pygame.display.set_caption('Legends of Threnor: The Chaos Wars')
 screen = pygame.display.set_mode((1280, 720), RESIZABLE)
+menu = pygame.image.load('Images/MainMenu3.jpg').convert()
 clock = pygame.time.Clock()
 running = True
 dt = 0
-
 while running:
+    windowWidth, windowHeight = pygame.display.get_surface().get_size()
+    screen.blit(menu, (0, 0))
+    menu = pygame.transform.scale(menu, (windowWidth, windowHeight))
+    logo = pygame.image.load('Images/Logo_Transparent.PNG').convert_alpha()
+    logo = pygame.transform.scale_by(logo, windowWidth / 3000)
+    title = logo.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4)))
+    screen.blit(logo, title)
+
     # poll for events
     # pygame.QUIT event means the user clicked X to close your window
     for event in pygame.event.get():
