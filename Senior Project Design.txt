@@ -1,5 +1,11 @@
 Senior Project Design:
 
+The board is a 2D array, each cell holds its pertinent information
+- Tile image
+- Unit object
+- Passable tag
+
+
 Actions:
 - Can be done every turn
 	- Movement

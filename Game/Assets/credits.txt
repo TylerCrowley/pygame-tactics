@@ -1,0 +1,7 @@
+Design and Development - Tyler Crowley
+Logo and Icon - Tyler Crowley
+Main Menu Art - Ryan Keable (promotional art for Wildfire, developed by Dan Hindes)
+Art Assets - Jason Perry (finalbossblues)
+Menu Theme - GuilhermeBernardes from Pixabay
+Battle Theme - 17406877 from Pixabay
+Made possible by pygame
