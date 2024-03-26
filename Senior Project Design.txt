@@ -5,6 +5,13 @@ The board is a 2D array, each cell holds its pertinent information
 - Unit object
 - Passable tag
 
+Sprites are 26p x 36p
+Sprite sheets are 78p x 144p
+
+Armies:
+Threnor - Humans / Elves / Dwarves / Animals
+Chaos - Orcs / Beasts / Monsters
+
 
 Actions:
 - Can be done every turn
