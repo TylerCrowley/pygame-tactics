@@ -36,11 +36,11 @@ hovering = False
 windowWidth, windowHeight = pygame.display.get_surface().get_size()
 
 
-# Game States:
-# 0 - Main Loop
-# 1 - Main Menu
-# 2 - Available Units
 def updateGameState(state):
+    # Game States:
+    # 0 - Main Loop
+    # 1 - Main Menu
+    # 2 - Available Units
     if state == 0:
         return
     elif state == 1:

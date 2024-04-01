@@ -69,7 +69,3 @@ Unit Stats:
 	- How far a unit can move each turn
 - Speed
 	- How often each unit can take its turn
-- Weaknesses
-	- Damage types from which the unit takes increased damage
-- Resistances
-	- Damage types from whihc the unit takes decreases damage
