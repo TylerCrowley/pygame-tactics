@@ -4,6 +4,7 @@ from font import *
 from screenEffects import *
 from unit import *
 import pandas as pd
+import time
 
 # pygame setup
 pygame.init()
@@ -11,15 +12,6 @@ screen = pygame.display.set_mode((1280, 720), RESIZABLE)
 pygame.display.set_caption('Legends of Threnor: The Chaos Wars')
 pygame.display.set_icon(pygame.image.load('Images/icon.PNG').convert_alpha())
 clock = pygame.time.Clock()
-
-units = {}
-
-unitsFile = pd.ExcelFile('units.xls').parse().values.flatten().tolist()
-for unit in (zip(*[iter(unitsFile)] * 31)):
-    # Add each unit object to the diction, the key is the unitID
-    units.update({unit[0]: Unit(unit[1:])})
-
-print(units)
 
 running = True
 dt = 0
@@ -32,8 +24,32 @@ pygame.mixer.music.play(-1)
 select_sound = pygame.mixer.Sound('Assets/Sounds/select.mp3')
 hover_sound = pygame.mixer.Sound('Assets/Sounds/hover.mp3')
 hovering = False
+selectedArmyInspect = 0
+selectedUnitInspect = 0
+# 0 - Humans
+humanColor = Color(17, 45, 89)
+# 1 - Elves
+elvesColor = Color(191, 155, 48)
+# 2 - Dwarves
+dwarvesColor = Color(64, 64, 64)
+# 3 - Orcs
+orcsColor = Color(66, 138, 42)
+# 4 - Beasts
+beastsColor = Color(157, 35, 58)
+# 5 - Monsters
+monstersColor = Color(68, 56, 84)
+
+steps = [0, 1, 2, 1]
+currentStep = steps[0]
 
 windowWidth, windowHeight = pygame.display.get_surface().get_size()
+
+units = {}
+
+unitsFile = pd.ExcelFile('units.xls').parse().values.flatten().tolist()
+for unit in (zip(*[iter(unitsFile)] * 27)):
+    # Add each unit object to the diction, the key is the unitID
+    units.update({unit[0]: Unit(unit[1:])})
 
 
 def updateGameState(state):
@@ -41,12 +57,18 @@ def updateGameState(state):
     # 0 - Main Loop
     # 1 - Main Menu
     # 2 - Available Units
+    # 3 - Threnor Units
+    # 4 - Chaos Units
     if state == 0:
         return
     elif state == 1:
         mainMenu()
     elif state == 2:
         chooseSide()
+    elif state == 3:
+        threnorUnits()
+    elif state == 4:
+        chaosUnits()
 
 
 def playMusic(filename):
@@ -61,21 +83,43 @@ def showMenuButton():
     global gameState
 
     menuButton = text(windowWidth / 40).render('Main Menu', False, 'Black')
-    menuButton_tb = menuButton.get_rect(center=(int(windowWidth / 15) + int(windowWidth / 512), windowHeight - int(windowHeight / 50) + int(windowWidth / 512)))
+    menuButton_tb = menuButton.get_rect(center=(int(windowWidth / 14) + int(windowWidth / 512), windowHeight - int(windowHeight / 50) + int(windowWidth / 512)))
     screen.blit(menuButton, menuButton_tb)
 
     menuButton = text(windowWidth / 40).render('Main Menu', False, 'White')
-    menuButton_tb = menuButton.get_rect(center=(windowWidth/15, windowHeight - windowHeight/50))
+    menuButton_tb = menuButton.get_rect(center=(windowWidth / 14, windowHeight - windowHeight/50))
     screen.blit(menuButton, menuButton_tb)
     if menuButton_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', menuButton_tb.inflate(10, 10), border_radius=3)
+        pygame.draw.rect(screen, 'Black', menuButton_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=3)
         menuButton = text(windowWidth / 40).render('Main Menu', False, 'White')
-        menuButton_tb = menuButton.get_rect(center=(windowWidth / 15, windowHeight - windowHeight / 50))
+        menuButton_tb = menuButton.get_rect(center=(windowWidth / 14, windowHeight - windowHeight / 50))
         screen.blit(menuButton, menuButton_tb)
         if pygame.mouse.get_pressed()[0]:
             pygame.mixer.Sound.play(select_sound)
             gameState = 1
             fade(screen, 'Images/MainMenu3.jpg')
+            return
+
+
+def showBackButton(prev, previmg):
+    global gameState
+
+    backButton = text(windowWidth / 40).render('Back', False, 'Black')
+    backButton_tb = backButton.get_rect(center=(windowWidth - (windowWidth / 27) + int(windowWidth / 512), windowHeight - int(windowHeight / 50) + int(windowWidth / 512)))
+    screen.blit(backButton, backButton_tb)
+
+    backButton = text(windowWidth / 40).render('Back', False, 'White')
+    backButton_tb = backButton.get_rect(center=(windowWidth - windowWidth / 27, windowHeight - windowHeight/50))
+    screen.blit(backButton, backButton_tb)
+    if backButton_tb.collidepoint(pygame.mouse.get_pos()):
+        pygame.draw.rect(screen, 'Black', backButton_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=3)
+        backButton = text(windowWidth / 40).render('Back', False, 'White')
+        backButton_tb = backButton.get_rect(center=(windowWidth - windowWidth / 27, windowHeight - windowHeight / 50))
+        screen.blit(backButton, backButton_tb)
+        if pygame.mouse.get_pressed()[0]:
+            pygame.mixer.Sound.play(select_sound)
+            gameState = prev
+            fade(screen, previmg)
             return
 
 
@@ -95,19 +139,19 @@ def mainMenu():
     newBattle_tb = newBattle.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + int(windowHeight / 10)))
     screen.blit(newBattle, newBattle_tb)
     if newBattle_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', newBattle_tb.inflate(10, 10), border_radius=3)
+        pygame.draw.rect(screen, 'Black', newBattle_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
         newBattle = text(windowWidth / 30).render('New Battle', False, 'White')
         newBattle_tb = newBattle.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + int(windowHeight / 10)))
         screen.blit(newBattle, newBattle_tb)
         if pygame.mouse.get_pressed()[0]:
-            print(units)
+            print("Battle Time!")
 
     # Available Units
     availableUnits = text(windowWidth / 30).render('Available Units', False, 'White')
     availableUnits_tb = availableUnits.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + 2 * int(windowHeight / 10)))
     screen.blit(availableUnits, availableUnits_tb)
     if availableUnits_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', availableUnits_tb.inflate(10, 10), border_radius=3)
+        pygame.draw.rect(screen, 'Black', availableUnits_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
         availableUnits = text(windowWidth / 30).render('Available Units', False, 'White')
         availableUnits_tb = availableUnits.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + 2 * int(windowHeight / 10)))
         screen.blit(availableUnits, availableUnits_tb)
@@ -117,13 +161,13 @@ def mainMenu():
             fade(screen, 'Images/SideSplit.png')
             return
 
-    # Credits
-    credit = text(windowWidth / 30).render('Credits', False, 'White')
+    # Manual
+    credit = text(windowWidth / 30).render('Manual', False, 'White')
     credit_tb = credit.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + 3 * int(windowHeight / 10)))
     screen.blit(credit, credit_tb)
     if credit_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', credit_tb.inflate(10, 10), border_radius=3)
-        credit = text(windowWidth / 30).render('Credits', False, 'White')
+        pygame.draw.rect(screen, 'Black', credit_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        credit = text(windowWidth / 30).render('Manual', False, 'White')
         settings_tb = credit.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + 3 * int(windowHeight / 10)))
         screen.blit(credit, settings_tb)
 
@@ -132,7 +176,7 @@ def mainMenu():
     exitGame_tb = exitGame.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + 4 * int(windowHeight / 10)))
     screen.blit(exitGame, exitGame_tb)
     if exitGame_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', exitGame_tb.inflate(10, 10), border_radius=3)
+        pygame.draw.rect(screen, 'Black', exitGame_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
         exitGame = text(windowWidth / 30).render('Exit', False, 'White')
         exitGame_tb = exitGame.get_rect(center=(int(windowWidth / 2), int(windowHeight / 4) + 4 * int(windowHeight / 10)))
         screen.blit(exitGame, exitGame_tb)
@@ -144,6 +188,9 @@ def mainMenu():
 
 
 def chooseSide():
+    global gameState
+    global selectedArmyInspect
+    global selectedUnitInspect
     sidesScreen = pygame.image.load('Images/SideSplit.png').convert_alpha()
     sidesScreen = pygame.transform.scale(sidesScreen, (windowWidth, windowHeight))
     screen.blit(sidesScreen, (0, 0))
@@ -169,12 +216,17 @@ def chooseSide():
     threnorSide_tb = threnorSide.get_rect(center=(int(windowWidth / 5), int(windowHeight / 2)))
     screen.blit(threnorSide, threnorSide_tb)
     if threnorSide_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', threnorSide_tb.inflate(10, 10), border_radius=3)
+        pygame.draw.rect(screen, 'Black', threnorSide_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
         threnorSide = text(windowWidth / 25).render('Threnor Alliance', False, 'White')
         threnorSide_tb = threnorSide.get_rect(center=(int(windowWidth / 5), int(windowHeight / 2)))
         screen.blit(threnorSide, threnorSide_tb)
         if pygame.mouse.get_pressed()[0]:
             pygame.mixer.Sound.play(select_sound)
+            selectedArmyInspect = 0
+            selectedUnitInspect = 9 * selectedArmyInspect
+            gameState = 3
+            fade(screen, 'Images/ThrenorBackground.png')
+            return
 
     chaosSide = text(windowWidth / 25).render('Legions of Chaos', False, 'Black')
     chaosSide_tb = chaosSide.get_rect(center=(windowWidth - int(windowWidth / 5) + int(windowWidth / 512), int(windowHeight / 2) + int(windowWidth / 512)))
@@ -184,22 +236,342 @@ def chooseSide():
     chaosSide_tb = chaosSide.get_rect(center=(windowWidth - int(windowWidth / 5), int(windowHeight / 2)))
     screen.blit(chaosSide, chaosSide_tb)
     if chaosSide_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', chaosSide_tb.inflate(10, 10), border_radius=3)
+        pygame.draw.rect(screen, 'Black', chaosSide_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
         chaosSide = text(windowWidth / 25).render('Legions of Chaos', False, 'White')
         chaosSide_tb = chaosSide.get_rect(center=(windowWidth - int(windowWidth / 5), int(windowHeight / 2)))
         screen.blit(chaosSide, chaosSide_tb)
         if pygame.mouse.get_pressed()[0]:
             pygame.mixer.Sound.play(select_sound)
+            selectedArmyInspect = 3
+            selectedUnitInspect = 9 * selectedArmyInspect
+            gameState = 4
+            fade(screen, 'Images/ChaosBackground.png')
+            return
 
     showMenuButton()
 
 
+def threnorUnits():
+    global selectedArmyInspect
+    global selectedUnitInspect
+    offset = windowWidth / 8
+    ThrenorBack = pygame.image.load('Images/ThrenorBackground.png').convert()
+    ThrenorBack = pygame.transform.scale(ThrenorBack, (windowWidth, windowHeight))
+    screen.blit(ThrenorBack, (0, 0))
+
+    iconBack = pygame.image.load('Images/IconBacking.png').convert_alpha()
+    iconBack = pygame.transform.scale_by(iconBack, windowWidth / 10000)
+    iconBackInverted = pygame.image.load('Images/IconBacking-Inverted.png').convert_alpha()
+    iconBackInverted = pygame.transform.scale_by(iconBackInverted, windowWidth / 10000)
+
+    # humans
+    army1 = text(windowWidth / 40).render('Humans', False, 'White')
+    army1_tb = army1.get_rect(
+        center=(int(windowWidth / 2 - offset), int(windowHeight / 8)))
+    screen.blit(army1, army1_tb)
+    if selectedArmyInspect == 0:
+        pygame.draw.rect(screen, 'Black', army1_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        army1 = text(windowWidth / 40).render('Humans', False, 'White')
+        army1_tb = army1.get_rect(
+            center=(int(windowWidth / 2 - offset), int(windowHeight / 8)))
+        screen.blit(army1, army1_tb)
+        global humanColor
+        showClassGuide(humanColor)
+        showUnitStats(selectedUnitInspect, humanColor)
+    elif army1_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
+        pygame.mixer.Sound.play(select_sound)
+        selectedArmyInspect = 0
+        selectedUnitInspect = 9 * selectedArmyInspect
+
+    # elves
+    army2 = text(windowWidth / 40).render('Elves', False, 'White')
+    army2_tb = army2.get_rect(
+        center=(int(windowWidth / 2), int(windowHeight / 8)))
+    screen.blit(army2, army2_tb)
+    if selectedArmyInspect == 1:
+        pygame.draw.rect(screen, 'Black', army2_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        army2 = text(windowWidth / 40).render('Elves', False, 'White')
+        army2_tb = army2.get_rect(
+            center=(int(windowWidth / 2), int(windowHeight / 8)))
+        screen.blit(army2, army2_tb)
+        global elvesColor
+        showClassGuide(elvesColor)
+        showUnitStats(selectedUnitInspect, elvesColor)
+    elif army2_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
+        pygame.mixer.Sound.play(select_sound)
+        selectedArmyInspect = 1
+        selectedUnitInspect = 9 * selectedArmyInspect
+
+    # dwarves
+    army3 = text(windowWidth / 40).render('Dwarves', False, 'White')
+    army3_tb = army3.get_rect(
+        center=(int(windowWidth / 2 + offset), int(windowHeight / 8)))
+    screen.blit(army3, army3_tb)
+    if selectedArmyInspect == 2:
+        pygame.draw.rect(screen, 'Black', army3_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        army3 = text(windowWidth / 40).render('Dwarves', False, 'White')
+        army3_tb = army3.get_rect(
+            center=(int(windowWidth / 2 + offset), int(windowHeight / 8)))
+        screen.blit(army3, army3_tb)
+        global dwarvesColor
+        showClassGuide(dwarvesColor)
+        showUnitStats(selectedUnitInspect, dwarvesColor)
+    elif army3_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
+        pygame.mixer.Sound.play(select_sound)
+        selectedArmyInspect = 2
+        selectedUnitInspect = 9 * selectedArmyInspect
+
+    unitGrid = []
+    back1 = iconBack.get_rect(center=(int(windowWidth / 2) - offset, int(windowHeight / 2) - offset))
+    unitGrid.append(back1)
+    back2 = iconBack.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2) - offset))
+    unitGrid.append(back2)
+    back3 = iconBack.get_rect(center=(int(windowWidth / 2) + offset, int(windowHeight / 2) - offset))
+    unitGrid.append(back3)
+    back4 = iconBack.get_rect(center=(int(windowWidth / 2) - offset, int(windowHeight / 2)))
+    unitGrid.append(back4)
+    back5 = iconBack.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2)))
+    unitGrid.append(back5)
+    back6 = iconBack.get_rect(center=(int(windowWidth / 2) + offset, int(windowHeight / 2)))
+    unitGrid.append(back6)
+    back7 = iconBack.get_rect(center=(int(windowWidth / 2) - offset, int(windowHeight / 2) + offset))
+    unitGrid.append(back7)
+    back8 = iconBack.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2) + offset))
+    unitGrid.append(back8)
+    back9 = iconBack.get_rect(center=(int(windowWidth / 2) + offset, int(windowHeight / 2) + offset))
+    unitGrid.append(back9)
+
+    for i, spot in enumerate(unitGrid):
+
+        if selectedUnitInspect == (i + 9 * selectedArmyInspect):
+            screen.blit(iconBackInverted, spot)
+        else:
+            screen.blit(iconBack, spot)
+        uSprite = units[(i + 9 * selectedArmyInspect)].unitSprite.getSpriteAt(0, currentStep, s=(windowWidth / 340))
+        screen.blit(uSprite, spot.move(int(windowWidth / 51.2), int(windowWidth / -265)))
+        if (selectedUnitInspect != i + 9 * selectedArmyInspect) and (spot.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]):
+            selectedUnitInspect = i + 9 * selectedArmyInspect
+            pygame.mixer.Sound.play(select_sound)
+
+    showMenuButton()
+    showBackButton(2, 'Images/SideSplit.png')
+
+
+def chaosUnits():
+    global selectedArmyInspect
+    global selectedUnitInspect
+    offset = windowWidth / 8
+    ChaosBack = pygame.image.load('Images/ChaosBackground.png').convert()
+    ChaosBack = pygame.transform.scale(ChaosBack, (windowWidth, windowHeight))
+    screen.blit(ChaosBack, (0, 0))
+
+    iconBack = pygame.image.load('Images/IconBacking.png').convert_alpha()
+    iconBack = pygame.transform.scale_by(iconBack, windowWidth / 10000)
+    iconBackInverted = pygame.image.load('Images/IconBacking-Inverted.png').convert_alpha()
+    iconBackInverted = pygame.transform.scale_by(iconBackInverted, windowWidth / 10000)
+
+    # orcs
+    army1 = text(windowWidth / 40).render('Orcs', False, 'White')
+    army1_tb = army1.get_rect(
+        center=(int(windowWidth / 2 - offset), int(windowHeight / 8)))
+    screen.blit(army1, army1_tb)
+    if selectedArmyInspect == 3:
+        pygame.draw.rect(screen, 'Black', army1_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        army1 = text(windowWidth / 40).render('Orcs', False, 'White')
+        army1_tb = army1.get_rect(
+            center=(int(windowWidth / 2 - offset), int(windowHeight / 8)))
+        screen.blit(army1, army1_tb)
+        global orcsColor
+        showClassGuide(orcsColor)
+        showUnitStats(selectedUnitInspect, orcsColor)
+    elif army1_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
+        pygame.mixer.Sound.play(select_sound)
+        selectedArmyInspect = 3
+        selectedUnitInspect = 9 * selectedArmyInspect
+
+    # beasts
+    army2 = text(windowWidth / 40).render('Beasts', False, 'White')
+    army2_tb = army2.get_rect(
+        center=(int(windowWidth / 2), int(windowHeight / 8)))
+    screen.blit(army2, army2_tb)
+    if selectedArmyInspect == 4:
+        pygame.draw.rect(screen, 'Black', army2_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        army2 = text(windowWidth / 40).render('Beasts', False, 'White')
+        army2_tb = army2.get_rect(
+            center=(int(windowWidth / 2), int(windowHeight / 8)))
+        screen.blit(army2, army2_tb)
+        global beastsColor
+        showClassGuide(beastsColor)
+        showUnitStats(selectedUnitInspect, beastsColor)
+    elif army2_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
+        pygame.mixer.Sound.play(select_sound)
+        selectedArmyInspect = 4
+        selectedUnitInspect = 9 * selectedArmyInspect
+
+    # monsters
+    army3 = text(windowWidth / 40).render('Monsters', False, 'White')
+    army3_tb = army3.get_rect(
+        center=(int(windowWidth / 2 + offset), int(windowHeight / 8)))
+    screen.blit(army3, army3_tb)
+    if selectedArmyInspect == 5:
+        pygame.draw.rect(screen, 'Black', army3_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+        army3 = text(windowWidth / 40).render('Monsters', False, 'White')
+        army3_tb = army3.get_rect(
+            center=(int(windowWidth / 2 + offset), int(windowHeight / 8)))
+        screen.blit(army3, army3_tb)
+        global monstersColor
+        showClassGuide(monstersColor)
+        showUnitStats(selectedUnitInspect, monstersColor)
+    elif army3_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
+        pygame.mixer.Sound.play(select_sound)
+        selectedArmyInspect = 5
+        selectedUnitInspect = 9 * selectedArmyInspect
+
+    unitGrid = []
+    back1 = iconBack.get_rect(center=(int(windowWidth / 2) - offset, int(windowHeight / 2) - offset))
+    unitGrid.append(back1)
+    back2 = iconBack.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2) - offset))
+    unitGrid.append(back2)
+    back3 = iconBack.get_rect(center=(int(windowWidth / 2) + offset, int(windowHeight / 2) - offset))
+    unitGrid.append(back3)
+    back4 = iconBack.get_rect(center=(int(windowWidth / 2) - offset, int(windowHeight / 2)))
+    unitGrid.append(back4)
+    back5 = iconBack.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2)))
+    unitGrid.append(back5)
+    back6 = iconBack.get_rect(center=(int(windowWidth / 2) + offset, int(windowHeight / 2)))
+    unitGrid.append(back6)
+    back7 = iconBack.get_rect(center=(int(windowWidth / 2) - offset, int(windowHeight / 2) + offset))
+    unitGrid.append(back7)
+    back8 = iconBack.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2) + offset))
+    unitGrid.append(back8)
+    back9 = iconBack.get_rect(center=(int(windowWidth / 2) + offset, int(windowHeight / 2) + offset))
+    unitGrid.append(back9)
+
+    for i, spot in enumerate(unitGrid):
+        if selectedUnitInspect == (i + 9 * selectedArmyInspect):
+            screen.blit(iconBackInverted, spot)
+        else:
+            screen.blit(iconBack, spot)
+        uSprite = units[(i + 9 * selectedArmyInspect)].unitSprite.getSpriteAt(0, currentStep, s=(windowWidth / 340))
+        screen.blit(uSprite, spot.move(int(windowWidth / 51.2), int(windowWidth / -265)))
+        if (selectedUnitInspect != i + 9 * selectedArmyInspect) and (
+                spot.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]):
+            selectedUnitInspect = i + 9 * selectedArmyInspect
+            pygame.mixer.Sound.play(select_sound)
+
+    showMenuButton()
+    showBackButton(2, 'Images/SideSplit.png')
+
+
+def showUnitStats(unitID, color):
+    unitName = text(windowWidth / 35).render(units[unitID].name, False, 'White')
+    unitName_tb = unitName.get_rect(center=(int(windowWidth / 6), int(windowHeight / 6)))
+    pygame.draw.rect(screen, color, unitName_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitName, unitName_tb)
+
+    unitType = text(windowWidth / 40).render(units[unitID].tag, False, 'White')
+    unitType_tb = unitType.get_rect(center=(int(windowWidth / 6), int(windowHeight / 6) + int(windowWidth / 35)))
+    pygame.draw.rect(screen, color, unitType_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitType, unitType_tb)
+
+    unitStats = text(windowWidth / 50).render('Health: ' + str(units[unitID].stats['health']), False, 'White')
+    unitStats_tb = unitStats.get_rect(center=(int(windowWidth / 6), int(windowHeight / 3.3)))
+    pygame.draw.rect(screen, color, unitStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitStats, unitStats_tb)
+
+    unitStats = text(windowWidth / 50).render('Dodge: ' + str(units[unitID].stats['dodge']), False, 'White')
+    unitStats_tb = unitStats.get_rect(center=(int(windowWidth / 6), int(windowHeight / 3.3) + int(windowWidth / 40)))
+    pygame.draw.rect(screen, color, unitStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitStats, unitStats_tb)
+
+    unitStats = text(windowWidth / 50).render('Physical Defense: ' + str(units[unitID].stats['physicalDefense']), False, 'White')
+    unitStats_tb = unitStats.get_rect(center=(int(windowWidth / 6), int(windowHeight / 3.3) + int(windowWidth / 40) * 2))
+    pygame.draw.rect(screen, color, unitStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitStats, unitStats_tb)
+
+    unitStats = text(windowWidth / 50).render('Arcane Defense: ' + str(units[unitID].stats['arcaneDefense']), False, 'White')
+    unitStats_tb = unitStats.get_rect(center=(int(windowWidth / 6), int(windowHeight / 3.3) + int(windowWidth / 40) * 3))
+    pygame.draw.rect(screen, color, unitStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitStats, unitStats_tb)
+
+    unitStats = text(windowWidth / 50).render('Movement: ' + str(units[unitID].stats['movement']), False, 'White')
+    unitStats_tb = unitStats.get_rect(center=(int(windowWidth / 6), int(windowHeight / 3.3) + int(windowWidth / 40) * 4))
+    pygame.draw.rect(screen, color, unitStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitStats, unitStats_tb)
+
+    unitStats = text(windowWidth / 50).render('Initiative: ' + str(units[unitID].stats['initiative']), False, 'White')
+    unitStats_tb = unitStats.get_rect(center=(int(windowWidth / 6), int(windowHeight / 3.3) + int(windowWidth / 40) * 5))
+    pygame.draw.rect(screen, color, unitStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitStats, unitStats_tb)
+
+    unitAttack = text(windowWidth / 40).render(str(units[unitID].attackAction.name), False, 'White')
+    unitAttack_tb = unitAttack.get_rect(center=(int(windowWidth / 6) - int(windowWidth / 13), int(windowHeight / (5 / 3))))
+    pygame.draw.rect(screen, color, unitAttack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAttack, unitAttack_tb)
+
+    unitAttack = text(windowWidth / 50).render('Damage: ' + str(units[unitID].attackAction.damage), False, 'White')
+    unitAttack_tb = unitAttack.get_rect(center=(int(windowWidth / 6) - int(windowWidth / 13), int(windowHeight / (3 / 2))))
+    pygame.draw.rect(screen, color, unitAttack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAttack, unitAttack_tb)
+
+    unitAttack = text(windowWidth / 50).render('Accuracy: ' + str(units[unitID].attackAction.accuracy), False, 'White')
+    unitAttack_tb = unitAttack.get_rect(center=(int(windowWidth / 6) - int(windowWidth / 13), int(windowHeight / (3 / 2)) + int(windowWidth / 40)))
+    pygame.draw.rect(screen, color, unitAttack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAttack, unitAttack_tb)
+
+    unitAttack = text(windowWidth / 50).render('Range: ' + str(units[unitID].attackAction.range), False, 'White')
+    unitAttack_tb = unitAttack.get_rect(center=(int(windowWidth / 6) - int(windowWidth / 13), int(windowHeight / (3 / 2)) + int(windowWidth / 40) * 2))
+    pygame.draw.rect(screen, color, unitAttack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAttack, unitAttack_tb)
+
+    unitAttack = text(windowWidth / 50).render('Area: ' + str(units[unitID].attackAction.area), False, 'White')
+    unitAttack_tb = unitAttack.get_rect(center=(int(windowWidth / 6) - int(windowWidth / 13), int(windowHeight / (3 / 2)) + int(windowWidth / 40) * 3))
+    pygame.draw.rect(screen, color, unitAttack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAttack, unitAttack_tb)
+
+    unitAbility = text(windowWidth / 40).render(str(units[unitID].abilityAction.name), False, 'White')
+    unitAbility_tb = unitAbility.get_rect(center=(int(windowWidth / 6) + int(windowWidth / 13), int(windowHeight / (5 / 3))))
+    pygame.draw.rect(screen, color, unitAbility_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAbility, unitAbility_tb)
+
+    unitAbility = text(windowWidth / 50).render('Damage: ' + str(units[unitID].abilityAction.damage), False, 'White')
+    unitAbility_tb = unitAbility.get_rect(center=(int(windowWidth / 6) + int(windowWidth / 13), int(windowHeight / (3 / 2))))
+    pygame.draw.rect(screen, color, unitAbility_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAbility, unitAbility_tb)
+
+    unitAbility = text(windowWidth / 50).render('Accuracy: ' + str(units[unitID].abilityAction.accuracy), False, 'White')
+    unitAbility_tb = unitAbility.get_rect(center=(int(windowWidth / 6) + int(windowWidth / 13), int(windowHeight / (3 / 2)) + int(windowWidth / 40)))
+    pygame.draw.rect(screen, color, unitAbility_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAbility, unitAbility_tb)
+
+    unitAbility = text(windowWidth / 50).render('Range: ' + str(units[unitID].abilityAction.range), False, 'White')
+    unitAbility_tb = unitAbility.get_rect(center=(int(windowWidth / 6) + int(windowWidth / 13), int(windowHeight / (3 / 2)) + int(windowWidth / 40) * 2))
+    pygame.draw.rect(screen, color, unitAbility_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAbility, unitAbility_tb)
+
+    unitAbility = text(windowWidth / 50).render('Area: ' + str(units[unitID].abilityAction.area), False, 'White')
+    unitAbility_tb = unitAbility.get_rect(center=(int(windowWidth / 6) + int(windowWidth / 13), int(windowHeight / (3 / 2)) + int(windowWidth / 40) * 3))
+    pygame.draw.rect(screen, color, unitAbility_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 425))
+    screen.blit(unitAbility, unitAbility_tb)
+
+
+def showClassGuide(color):
+    classGuideText = pygame.image.load('Images/ClassesText.png').convert_alpha()
+    classGuideText = pygame.transform.scale_by(classGuideText, windowWidth / 2250)
+    classGuide = classGuideText.get_rect(center=(int(windowWidth / (6 / 5)), int(windowHeight / 2)))
+    pygame.draw.rect(screen, color, classGuide.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=int(windowWidth / 100))
+    screen.blit(classGuideText, classGuide)
+
+
 while running:
-    windowWidth, windowHeight = pygame.display.get_surface().get_size()
     updateGameState(gameState)
     # poll for events
     # pygame.QUIT event means the user clicked X to close your window
     for event in pygame.event.get():
+        if event.type == VIDEORESIZE:
+            windowWidth, windowHeight = pygame.display.get_surface().get_size()
+            sprite.updateWindowSize(windowWidth, windowHeight)
+
         if event.type == pygame.QUIT:
             pygame.mixer.music.stop()
             running = False
@@ -214,5 +586,6 @@ while running:
     # independent physics.
     dt = clock.tick(60) / 1000
     currentFrame += 1
+    currentStep = steps[int((currentFrame % 60) / 15)]
 
 pygame.quit()

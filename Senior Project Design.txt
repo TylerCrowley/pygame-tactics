@@ -9,7 +9,7 @@ Sprites are 26p x 36p
 Sprite sheets are 78p x 144p
 
 Armies:
-Threnor - Humans / Elves / Dwarves / Animals
+Threnor - Humans / Elves / Dwarves
 Chaos - Orcs / Beasts / Monsters
 
 
@@ -43,29 +43,50 @@ Unit Tags:
 - Combat Type
 	- Physical
 	- Arcane
-- Maneuverability
-	- Ground 
-	- Mounted
-	- Airborne
-- Special Units
-	- Commander 
-		- Not on the battlefield
-		- Provides passive buffs for their entire army
-	- Captain 
-		- On the battlefield
-		- Special abilites
-		- Area buffs
 
 Unit Stats:
-- Health
+- Health		(Baseline: 100)
 	- How much damage a unit can take before it is defeated
-- Dodge
+- Dodge			(% x 2)
 	- A units ability to evade incoming attacks
-- Physical Defense
+- Physical Defense	(% x 2)
 	- How much incoming Physical damage is reduced
-- Arcane Defense
+- Arcane Defense	(% x 2)
 	- How much incoming Arcane damage is reduced
-- Movement
+- Movement		(Baseline: 25)
 	- How far a unit can move each turn
-- Speed
+- Initiative		(Number added to base, troop can act every 50. Baseline: 10-20)
 	- How often each unit can take its turn
+Offensive/
+Defensive/
+Balanced/
+
+Unit Stereotypes:
+Offensive/Melee/Physical  - Soldier
+Offensive/Melee/Arcane    - Spell Sword
+Offensive/Ranged/Physical - Ranger
+Offensive/Ranged/Arcane   - Battle Mage
+Defensive/Melee/Physical  - Brute
+Defensive/Melee/Arcane    - Paladin
+Defensive/Ranged/Physical - Artillerist
+Defensive/Ranged/Arcane   - Sorcerer
+
+
+Humans:
+	+ Initiative
+	- Arcane Defense
+Elves:
+	+ Dodge
+	- Health
+Dwarves:
+	+ Physical Defense
+	- Movement
+Orcs:
+	+ Health
+	- Initiative
+Beasts:
+	+ Movement
+	- Physical Defense
+Monsters:
+	+ Arcane Defense
+	- Dodge
