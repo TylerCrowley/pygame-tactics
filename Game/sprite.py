@@ -30,8 +30,8 @@ class UnitSprite:
         # y -> Row
         # w -> Number of columns
         # h -> Number of rows
-        spriteWidth = int(self.sheet.get_width()/w)
-        spriteHeight = int(self.sheet.get_height()/h)
+        spriteWidth = int(self.sheet.get_width() / w)
+        spriteHeight = int(self.sheet.get_height() / h)
         sprite = pygame.Surface((spriteWidth, spriteHeight))
         sprite.set_colorkey((0, 0, 0))
         sprite.blit(self.sheet, (0, 0), (y * spriteWidth, x * spriteHeight, spriteWidth, spriteHeight))
