@@ -4,9 +4,13 @@ from font import *
 from screenEffects import *
 from unit import *
 import pandas as pd
-import time
 import player
 import army
+import tile
+from battleMap import *
+import enemyAI
+import random
+import time
 
 # pygame setup
 pygame.init()
@@ -32,13 +36,10 @@ hover_sound = pygame.mixer.Sound('Assets/Sounds/hover.mp3')
 hovering = False
 selectedArmyInspect = 0
 selectedUnitInspect = 0
-armies = {"Humans": army.Army(0, Color(17, 45, 89)), "Elves": army.Army(1, Color(191, 155, 48)),
-          "Dwarves": army.Army(2, Color(64, 64, 64)), "Orcs": army.Army(3, Color(66, 138, 42)),
-          "Beasts": army.Army(4, Color(157, 35, 58)), "Monsters": army.Army(4, Color(68, 56, 84)),
-          "None": army.Army(4, Color(128, 128, 128))}
 
 steps = [0, 1, 2, 1]
 currentStep = steps[0]
+gameMap = []
 
 windowWidth, windowHeight = pygame.display.get_surface().get_size()
 
@@ -50,8 +51,11 @@ for unit in (zip(*[iter(unitsFile)] * 27)):
     # Add each unit object to the diction, the key is the unitID
     units.update({unit[0]: Unit(unit[1:])})
 
-players = {"Player1": player.Player(armies["Humans"], 0, False), "Player2": player.Player(armies["Elves"], 0, False),
-           "Player3": player.Player(armies["Orcs"], 0, False), "Player4": player.Player(armies["Beasts"], 0, False)}
+
+players = {"Player1": player.Player(army.armies["Humans"], 0, False),
+               "Player2": player.Player(army.armies["Elves"], 0, False),
+               "Player3": player.Player(army.armies["Orcs"], 0, False),
+               "Player4": player.Player(army.armies["Beasts"], 0, False)}
 
 
 def updateGameState(state):
@@ -87,9 +91,20 @@ def playMusic(filename):
         pygame.mixer.music.play(-1)
 
 
-def showMenuButton():
-    global gameState
+def resetPlayers():
+    global players
+    players = {"Player1": player.Player(army.armies["Humans"], 0, False),
+               "Player2": player.Player(army.armies["Elves"], 0, False),
+               "Player3": player.Player(army.armies["Orcs"], 0, False),
+               "Player4": player.Player(army.armies["Beasts"], 0, False)}
 
+
+checking = False
+
+
+def showMenuButton(check=False):
+    global gameState
+    global checking
     menuButton = text(windowWidth / 40).render('Main Menu', False, 'Black')
     menuButton_tb = menuButton.get_rect(center=(
         int(windowWidth / 14) + int(windowWidth / 512), windowHeight - int(windowHeight / 50) + int(windowWidth / 512)))
@@ -98,20 +113,58 @@ def showMenuButton():
     menuButton = text(windowWidth / 40).render('Main Menu', False, 'White')
     menuButton_tb = menuButton.get_rect(center=(windowWidth / 14, windowHeight - windowHeight / 50))
     screen.blit(menuButton, menuButton_tb)
-    if menuButton_tb.collidepoint(pygame.mouse.get_pos()):
-        pygame.draw.rect(screen, 'Black', menuButton_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
-                         border_radius=3)
+
+    if checking:
+        pygame.draw.rect(screen, army.armies['None'].color, Rect((int(windowWidth / 3), int(windowHeight / (12 / 5))), (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
+        areYouSure = text(windowWidth / 40).render('Quit to the menu?', False, 'White')
+        areYouSure_tb = areYouSure.get_rect(center=(windowWidth / 2, windowHeight / 2 - windowWidth / 32))
+        screen.blit(areYouSure, areYouSure_tb)
+        loseProgress = text(windowWidth / 60).render('(Progress will be lost)', False, 'White')
+        loseProgress_tb = loseProgress.get_rect(center=(windowWidth / 2, windowHeight / 2 - windowWidth / 64))
+        screen.blit(loseProgress, loseProgress_tb)
+
+        noQuit = text(windowWidth / 30).render('No', False, 'White')
+        noQuit_tb = noQuit.get_rect(center=(windowWidth / 2 - windowWidth / 12, windowHeight / 2 + windowWidth / 48))
+        screen.blit(noQuit, noQuit_tb)
+        if noQuit_tb.collidepoint(pygame.mouse.get_pos()):
+            pygame.draw.rect(screen, 'Black', noQuit_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=3)
+            screen.blit(noQuit, noQuit_tb)
+            if pygame.mouse.get_pressed()[0]:
+                pygame.mixer.Sound.play(select_sound)
+                checking = False
+                return
+
+        yesQuit = text(windowWidth / 30).render('Yes', False, 'White')
+        yesQuit_tb = yesQuit.get_rect(center=(windowWidth / 2 + windowWidth / 12, windowHeight / 2 + windowWidth / 48))
+        screen.blit(yesQuit, yesQuit_tb)
+        if yesQuit_tb.collidepoint(pygame.mouse.get_pos()):
+            pygame.draw.rect(screen, 'Black', yesQuit_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=3)
+            screen.blit(yesQuit, yesQuit_tb)
+            if pygame.mouse.get_pressed()[0]:
+                pygame.mixer.Sound.play(select_sound)
+                checking = False
+                resetPlayers()
+                gameState = 1
+                fade(screen, 'Images/MainMenu3.jpg')
+                return
+
+    if menuButton_tb.collidepoint(pygame.mouse.get_pos()) and not checking:
+        pygame.draw.rect(screen, 'Black', menuButton_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=3)
         menuButton = text(windowWidth / 40).render('Main Menu', False, 'White')
         menuButton_tb = menuButton.get_rect(center=(windowWidth / 14, windowHeight - windowHeight / 50))
         screen.blit(menuButton, menuButton_tb)
         if pygame.mouse.get_pressed()[0]:
             pygame.mixer.Sound.play(select_sound)
-            gameState = 1
-            fade(screen, 'Images/MainMenu3.jpg')
-            return
+            if check:
+                checking = True
+            else:
+                gameState = 1
+                fade(screen, 'Images/MainMenu3.jpg')
+                return
 
 
-def showBackButton(prev, previmg):
+def showBackButton(previousState, previousImage):
     global gameState
 
     backButton = text(windowWidth / 40).render('Back', False, 'Black')
@@ -130,8 +183,8 @@ def showBackButton(prev, previmg):
         screen.blit(backButton, backButton_tb)
         if pygame.mouse.get_pressed()[0]:
             pygame.mixer.Sound.play(select_sound)
-            gameState = prev
-            fade(screen, previmg)
+            gameState = previousState
+            fade(screen, previousImage)
             return
 
 
@@ -227,7 +280,7 @@ def chooseSide():
         chooseYourSide_tb = chooseYourSide.get_rect(center=(int(windowWidth / 2), int(windowHeight / 10)))
         screen.blit(chooseYourSide, chooseYourSide_tb)
     else:
-        chooseYourSide = text(windowWidth / 15).render('Choose your side', False, armies["None"].color)
+        chooseYourSide = text(windowWidth / 15).render('Choose your side', False, army.armies["None"].color)
         chooseYourSide_tb = chooseYourSide.get_rect(center=(int(windowWidth / 2), int(windowHeight / 10)))
         screen.blit(chooseYourSide, chooseYourSide_tb)
 
@@ -281,7 +334,6 @@ def chooseSide():
 def threnorUnits():
     global selectedArmyInspect
     global selectedUnitInspect
-    global armies
     offset = windowWidth / 8
     ThrenorBack = pygame.image.load('Images/ThrenorBackground.png').convert()
     ThrenorBack = pygame.transform.scale(ThrenorBack, (windowWidth, windowHeight))
@@ -304,8 +356,8 @@ def threnorUnits():
         army1_tb = army1.get_rect(
             center=(int(windowWidth / 2 - offset), int(windowHeight / 8)))
         screen.blit(army1, army1_tb)
-        showClassGuide(armies["Humans"].color)
-        showUnitStats(selectedUnitInspect, armies["Humans"].color)
+        showClassGuide(army.armies["Humans"].color)
+        showUnitStats(selectedUnitInspect, army.armies["Humans"].color)
     elif army1_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
         pygame.mixer.Sound.play(select_sound)
         selectedArmyInspect = 0
@@ -323,8 +375,8 @@ def threnorUnits():
         army2_tb = army2.get_rect(
             center=(int(windowWidth / 2), int(windowHeight / 8)))
         screen.blit(army2, army2_tb)
-        showClassGuide(armies["Elves"].color)
-        showUnitStats(selectedUnitInspect, armies["Elves"].color)
+        showClassGuide(army.armies["Elves"].color)
+        showUnitStats(selectedUnitInspect, army.armies["Elves"].color)
     elif army2_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
         pygame.mixer.Sound.play(select_sound)
         selectedArmyInspect = 1
@@ -342,8 +394,8 @@ def threnorUnits():
         army3_tb = army3.get_rect(
             center=(int(windowWidth / 2 + offset), int(windowHeight / 8)))
         screen.blit(army3, army3_tb)
-        showClassGuide(armies["Dwarves"].color)
-        showUnitStats(selectedUnitInspect, armies["Dwarves"].color)
+        showClassGuide(army.armies["Dwarves"].color)
+        showUnitStats(selectedUnitInspect, army.armies["Dwarves"].color)
     elif army3_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
         pygame.mixer.Sound.play(select_sound)
         selectedArmyInspect = 2
@@ -389,7 +441,6 @@ def threnorUnits():
 def chaosUnits():
     global selectedArmyInspect
     global selectedUnitInspect
-    global armies
     offset = windowWidth / 8
     ChaosBack = pygame.image.load('Images/ChaosBackground.png').convert()
     ChaosBack = pygame.transform.scale(ChaosBack, (windowWidth, windowHeight))
@@ -412,8 +463,8 @@ def chaosUnits():
         army1_tb = army1.get_rect(
             center=(int(windowWidth / 2 - offset), int(windowHeight / 8)))
         screen.blit(army1, army1_tb)
-        showClassGuide(armies["Orcs"].color)
-        showUnitStats(selectedUnitInspect, armies["Orcs"].color)
+        showClassGuide(army.armies["Orcs"].color)
+        showUnitStats(selectedUnitInspect, army.armies["Orcs"].color)
     elif army1_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
         pygame.mixer.Sound.play(select_sound)
         selectedArmyInspect = 3
@@ -431,8 +482,8 @@ def chaosUnits():
         army2_tb = army2.get_rect(
             center=(int(windowWidth / 2), int(windowHeight / 8)))
         screen.blit(army2, army2_tb)
-        showClassGuide(armies["Beasts"].color)
-        showUnitStats(selectedUnitInspect, armies["Beasts"].color)
+        showClassGuide(army.armies["Beasts"].color)
+        showUnitStats(selectedUnitInspect, army.armies["Beasts"].color)
     elif army2_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
         pygame.mixer.Sound.play(select_sound)
         selectedArmyInspect = 4
@@ -450,8 +501,8 @@ def chaosUnits():
         army3_tb = army3.get_rect(
             center=(int(windowWidth / 2 + offset), int(windowHeight / 8)))
         screen.blit(army3, army3_tb)
-        showClassGuide(armies["Monsters"].color)
-        showUnitStats(selectedUnitInspect, armies["Monsters"].color)
+        showClassGuide(army.armies["Monsters"].color)
+        showUnitStats(selectedUnitInspect, army.armies["Monsters"].color)
     elif army3_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0]:
         pygame.mixer.Sound.play(select_sound)
         selectedArmyInspect = 5
@@ -643,7 +694,7 @@ def playerJoin():
         center=(int(windowWidth / 4) + int(windowWidth / 512), int(windowHeight / 8) + int(windowWidth / 512)))
     screen.blit(player1, player1_tb)
     if players["Player1"].controller == 2:
-        player1 = text(windowWidth / 25).render('Player 1', False, armies["None"].color)
+        player1 = text(windowWidth / 25).render('Player 1', False, army.armies["None"].color)
     else:
         player1 = text(windowWidth / 25).render('Player 1', False, 'White')
     player1_tb = player1.get_rect(center=(int(windowWidth / 4), int(windowHeight / 8)))
@@ -652,7 +703,7 @@ def playerJoin():
     if players["Player1"].ready:
         playerReady = text(windowWidth / 50).render('Confirm', False, 'White')
     else:
-        playerReady = text(windowWidth / 50).render('Confirm', False, armies["None"].color)
+        playerReady = text(windowWidth / 50).render('Confirm', False, army.armies["None"].color)
     playerReady_tb = playerReady.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 6), int(windowHeight / 8) + int(windowWidth / 512)))
     pygame.draw.rect(screen, 'Black', playerReady_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -666,7 +717,7 @@ def playerJoin():
     if players["Player1"].controller == 0:
         p1p = text(windowWidth / 40).render('Player', False, 'White')
     else:
-        p1p = text(windowWidth / 40).render('Player', False, armies["None"].color)
+        p1p = text(windowWidth / 40).render('Player', False, army.armies["None"].color)
     p1p_tb = p1p.get_rect(center=(int(windowWidth / 4) - int(windowWidth / 14) + int(windowWidth / 128),
                                   int(windowHeight / 8) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1p_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -681,7 +732,7 @@ def playerJoin():
     if players["Player1"].controller == 1:
         p1a = text(windowWidth / 40).render('AI', False, 'White')
     else:
-        p1a = text(windowWidth / 40).render('AI', False, armies["None"].color)
+        p1a = text(windowWidth / 40).render('AI', False, army.armies["None"].color)
     p1a_tb = p1a.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 128), int(windowHeight / 8) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1a_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -696,7 +747,7 @@ def playerJoin():
     if players["Player1"].controller == 2:
         p1n = text(windowWidth / 40).render('None', False, 'White')
     else:
-        p1n = text(windowWidth / 40).render('None', False, armies["None"].color)
+        p1n = text(windowWidth / 40).render('None', False, army.armies["None"].color)
     p1n_tb = p1n.get_rect(center=(int(windowWidth / 4) + int(windowWidth / 17) + int(windowWidth / 128),
                                   int(windowHeight / 8) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1n_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -708,92 +759,95 @@ def playerJoin():
         players["Player1"].controller = 2
         players["Player1"].ready = True
 
-    if players["Player1"].faction == armies["Humans"] and players["Player1"].controller != 2:
+    if players["Player1"].faction == army.armies["Humans"] and players["Player1"].controller != 2:
         p1human = text(windowWidth / 40).render('Humans', False, 'White')
     else:
-        p1human = text(windowWidth / 40).render('Humans', False, armies["None"].color)
+        p1human = text(windowWidth / 40).render('Humans', False, army.armies["None"].color)
     p1human_tb = p1human.get_rect(
         center=(int(windowWidth / 4) - int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Humans"].color, p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Humans"].color,
+                     p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1human, p1human_tb)
     if p1human_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Humans"]) and players["Player1"].controller != 2:
+            army.armies["Humans"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player1"].faction = armies["Humans"]
+        players["Player1"].faction = army.armies["Humans"]
 
-    if players["Player1"].faction == armies["Elves"] and players["Player1"].controller != 2:
+    if players["Player1"].faction == army.armies["Elves"] and players["Player1"].controller != 2:
         p1elves = text(windowWidth / 40).render('Elves', False, 'White')
     else:
-        p1elves = text(windowWidth / 40).render('Elves', False, armies["None"].color)
+        p1elves = text(windowWidth / 40).render('Elves', False, army.armies["None"].color)
     p1elves_tb = p1elves.get_rect(
         center=(int(windowWidth / 4) - int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Elves"].color, p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Elves"].color,
+                     p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1elves, p1elves_tb)
     if p1elves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Elves"]) and players["Player1"].controller != 2:
+            army.armies["Elves"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player1"].faction = armies["Elves"]
+        players["Player1"].faction = army.armies["Elves"]
 
-    if players["Player1"].faction == armies["Dwarves"] and players["Player1"].controller != 2:
+    if players["Player1"].faction == army.armies["Dwarves"] and players["Player1"].controller != 2:
         p1dwarves = text(windowWidth / 40).render('Dwarves', False, 'White')
     else:
-        p1dwarves = text(windowWidth / 40).render('Dwarves', False, armies["None"].color)
+        p1dwarves = text(windowWidth / 40).render('Dwarves', False, army.armies["None"].color)
     p1dwarves_tb = p1dwarves.get_rect(
         center=(int(windowWidth / 4) - int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Dwarves"].color,
+    pygame.draw.rect(screen, army.armies["Dwarves"].color,
                      p1dwarves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1dwarves, p1dwarves_tb)
     if p1dwarves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Dwarves"]) and players["Player1"].controller != 2:
+            army.armies["Dwarves"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player1"].faction = armies["Dwarves"]
+        players["Player1"].faction = army.armies["Dwarves"]
 
-    if players["Player1"].faction == armies["Orcs"] and players["Player1"].controller != 2:
+    if players["Player1"].faction == army.armies["Orcs"] and players["Player1"].controller != 2:
         p1orcs = text(windowWidth / 40).render('Orcs', False, 'White')
     else:
-        p1orcs = text(windowWidth / 40).render('Orcs', False, armies["None"].color)
+        p1orcs = text(windowWidth / 40).render('Orcs', False, army.armies["None"].color)
     p1orcs_tb = p1orcs.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Orcs"].color, p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Orcs"].color,
+                     p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1orcs, p1orcs_tb)
     if p1orcs_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Orcs"]) and players["Player1"].controller != 2:
+            army.armies["Orcs"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player1"].faction = armies["Orcs"]
+        players["Player1"].faction = army.armies["Orcs"]
 
-    if players["Player1"].faction == armies["Beasts"] and players["Player1"].controller != 2:
+    if players["Player1"].faction == army.armies["Beasts"] and players["Player1"].controller != 2:
         p1beasts = text(windowWidth / 40).render('Beasts', False, 'White')
     else:
-        p1beasts = text(windowWidth / 40).render('Beasts', False, armies["None"].color)
+        p1beasts = text(windowWidth / 40).render('Beasts', False, army.armies["None"].color)
     p1beasts_tb = p1beasts.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Beasts"].color,
+    pygame.draw.rect(screen, army.armies["Beasts"].color,
                      p1beasts_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1beasts, p1beasts_tb)
     if p1beasts_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Beasts"]) and players["Player1"].controller != 2:
+            army.armies["Beasts"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player1"].faction = armies["Beasts"]
+        players["Player1"].faction = army.armies["Beasts"]
 
-    if players["Player1"].faction == armies["Monsters"] and players["Player1"].controller != 2:
+    if players["Player1"].faction == army.armies["Monsters"] and players["Player1"].controller != 2:
         p1monsters = text(windowWidth / 40).render('Monsters', False, 'White')
     else:
-        p1monsters = text(windowWidth / 40).render('Monsters', False, armies["None"].color)
+        p1monsters = text(windowWidth / 40).render('Monsters', False, army.armies["None"].color)
     p1monsters_tb = p1monsters.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Monsters"].color,
+    pygame.draw.rect(screen, army.armies["Monsters"].color,
                      p1monsters_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1monsters, p1monsters_tb)
     if p1monsters_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Monsters"]) and players["Player1"].controller != 2:
+            army.armies["Monsters"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player1"].faction = armies["Monsters"]
+        players["Player1"].faction = army.armies["Monsters"]
 
     # ------------------------------------------------------------------------------------------
 
@@ -802,7 +856,7 @@ def playerJoin():
         center=(int(windowWidth / (4 / 3)) + int(windowWidth / 512), int(windowHeight / 8) + int(windowWidth / 512)))
     screen.blit(player2, player2_tb)
     if players["Player2"].controller == 2:
-        player2 = text(windowWidth / 25).render('Player 2', False, armies["None"].color)
+        player2 = text(windowWidth / 25).render('Player 2', False, army.armies["None"].color)
     else:
         player2 = text(windowWidth / 25).render('Player 2', False, 'White')
     player2_tb = player2.get_rect(center=(int(windowWidth / (4 / 3)), int(windowHeight / 8)))
@@ -811,7 +865,7 @@ def playerJoin():
     if players["Player2"].ready:
         playerReady = text(windowWidth / 50).render('Confirm', False, 'White')
     else:
-        playerReady = text(windowWidth / 50).render('Confirm', False, armies["None"].color)
+        playerReady = text(windowWidth / 50).render('Confirm', False, army.armies["None"].color)
     playerReady_tb = playerReady.get_rect(
         center=(int(windowWidth / (4 / 3)) - int(windowWidth / 6), int(windowHeight / 8) + int(windowWidth / 512)))
     pygame.draw.rect(screen, 'Black', playerReady_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -825,7 +879,7 @@ def playerJoin():
     if players["Player2"].controller == 0:
         p1p = text(windowWidth / 40).render('Player', False, 'White')
     else:
-        p1p = text(windowWidth / 40).render('Player', False, armies["None"].color)
+        p1p = text(windowWidth / 40).render('Player', False, army.armies["None"].color)
     p1p_tb = p1p.get_rect(center=(int(windowWidth / (4 / 3)) - int(windowWidth / 14) + int(windowWidth / 128),
                                   int(windowHeight / 8) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1p_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -840,7 +894,7 @@ def playerJoin():
     if players["Player2"].controller == 1:
         p1a = text(windowWidth / 40).render('AI', False, 'White')
     else:
-        p1a = text(windowWidth / 40).render('AI', False, armies["None"].color)
+        p1a = text(windowWidth / 40).render('AI', False, army.armies["None"].color)
     p1a_tb = p1a.get_rect(
         center=(int(windowWidth / (4 / 3)) + int(windowWidth / 128), int(windowHeight / 8) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1a_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -855,7 +909,7 @@ def playerJoin():
     if players["Player2"].controller == 2:
         p1n = text(windowWidth / 40).render('None', False, 'White')
     else:
-        p1n = text(windowWidth / 40).render('None', False, armies["None"].color)
+        p1n = text(windowWidth / 40).render('None', False, army.armies["None"].color)
     p1n_tb = p1n.get_rect(center=(int(windowWidth / (4 / 3)) + int(windowWidth / 17) + int(windowWidth / 128),
                                   int(windowHeight / 8) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1n_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -867,92 +921,95 @@ def playerJoin():
         players["Player2"].controller = 2
         players["Player2"].ready = True
 
-    if players["Player2"].faction == armies["Humans"] and players["Player2"].controller != 2:
+    if players["Player2"].faction == army.armies["Humans"] and players["Player2"].controller != 2:
         p1human = text(windowWidth / 40).render('Humans', False, 'White')
     else:
-        p1human = text(windowWidth / 40).render('Humans', False, armies["None"].color)
+        p1human = text(windowWidth / 40).render('Humans', False, army.armies["None"].color)
     p1human_tb = p1human.get_rect(
         center=(int(windowWidth / (4 / 3)) - int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Humans"].color, p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Humans"].color,
+                     p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1human, p1human_tb)
     if p1human_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Humans"]) and players["Player1"].controller != 2:
+            army.armies["Humans"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player2"].faction = armies["Humans"]
+        players["Player2"].faction = army.armies["Humans"]
 
-    if players["Player2"].faction == armies["Elves"] and players["Player2"].controller != 2:
+    if players["Player2"].faction == army.armies["Elves"] and players["Player2"].controller != 2:
         p1elves = text(windowWidth / 40).render('Elves', False, 'White')
     else:
-        p1elves = text(windowWidth / 40).render('Elves', False, armies["None"].color)
+        p1elves = text(windowWidth / 40).render('Elves', False, army.armies["None"].color)
     p1elves_tb = p1elves.get_rect(center=(
         int(windowWidth / (4 / 3)) - int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Elves"].color, p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Elves"].color,
+                     p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1elves, p1elves_tb)
     if p1elves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Elves"]) and players["Player1"].controller != 2:
+            army.armies["Elves"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player2"].faction = armies["Elves"]
+        players["Player2"].faction = army.armies["Elves"]
 
-    if players["Player2"].faction == armies["Dwarves"] and players["Player2"].controller != 2:
+    if players["Player2"].faction == army.armies["Dwarves"] and players["Player2"].controller != 2:
         p1dwarves = text(windowWidth / 40).render('Dwarves', False, 'White')
     else:
-        p1dwarves = text(windowWidth / 40).render('Dwarves', False, armies["None"].color)
+        p1dwarves = text(windowWidth / 40).render('Dwarves', False, army.armies["None"].color)
     p1dwarves_tb = p1dwarves.get_rect(center=(
         int(windowWidth / (4 / 3)) - int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Dwarves"].color,
+    pygame.draw.rect(screen, army.armies["Dwarves"].color,
                      p1dwarves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1dwarves, p1dwarves_tb)
     if p1dwarves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Dwarves"]) and players["Player1"].controller != 2:
+            army.armies["Dwarves"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player2"].faction = armies["Dwarves"]
+        players["Player2"].faction = army.armies["Dwarves"]
 
-    if players["Player2"].faction == armies["Orcs"] and players["Player2"].controller != 2:
+    if players["Player2"].faction == army.armies["Orcs"] and players["Player2"].controller != 2:
         p1orcs = text(windowWidth / 40).render('Orcs', False, 'White')
     else:
-        p1orcs = text(windowWidth / 40).render('Orcs', False, armies["None"].color)
+        p1orcs = text(windowWidth / 40).render('Orcs', False, army.armies["None"].color)
     p1orcs_tb = p1orcs.get_rect(
         center=(int(windowWidth / (4 / 3)) + int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Orcs"].color, p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Orcs"].color,
+                     p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1orcs, p1orcs_tb)
     if p1orcs_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Orcs"]) and players["Player1"].controller != 2:
+            army.armies["Orcs"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player2"].faction = armies["Orcs"]
+        players["Player2"].faction = army.armies["Orcs"]
 
-    if players["Player2"].faction == armies["Beasts"] and players["Player2"].controller != 2:
+    if players["Player2"].faction == army.armies["Beasts"] and players["Player2"].controller != 2:
         p1beasts = text(windowWidth / 40).render('Beasts', False, 'White')
     else:
-        p1beasts = text(windowWidth / 40).render('Beasts', False, armies["None"].color)
+        p1beasts = text(windowWidth / 40).render('Beasts', False, army.armies["None"].color)
     p1beasts_tb = p1beasts.get_rect(center=(
         int(windowWidth / (4 / 3)) + int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Beasts"].color,
+    pygame.draw.rect(screen, army.armies["Beasts"].color,
                      p1beasts_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1beasts, p1beasts_tb)
     if p1beasts_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Beasts"]) and players["Player1"].controller != 2:
+            army.armies["Beasts"]) and players["Player1"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player2"].faction = armies["Beasts"]
+        players["Player2"].faction = army.armies["Beasts"]
 
-    if players["Player2"].faction == armies["Monsters"] and players["Player2"].controller != 2:
+    if players["Player2"].faction == army.armies["Monsters"] and players["Player2"].controller != 2:
         p1monsters = text(windowWidth / 40).render('Monsters', False, 'White')
     else:
-        p1monsters = text(windowWidth / 40).render('Monsters', False, armies["None"].color)
+        p1monsters = text(windowWidth / 40).render('Monsters', False, army.armies["None"].color)
     p1monsters_tb = p1monsters.get_rect(center=(
         int(windowWidth / (4 / 3)) + int(windowWidth / 16), int(windowHeight / 8) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Monsters"].color,
+    pygame.draw.rect(screen, army.armies["Monsters"].color,
                      p1monsters_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1monsters, p1monsters_tb)
     if p1monsters_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Monsters"]) and players["Player1"].controller != 2:
+            army.armies["Monsters"]) and players["Player2"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player2"].faction = armies["Monsters"]
+        players["Player2"].faction = army.armies["Monsters"]
 
     # ------------------------------------------------------------------------------------------
 
@@ -961,7 +1018,7 @@ def playerJoin():
         center=(int(windowWidth / 4) + int(windowWidth / 512), int(windowHeight / 2) + int(windowWidth / 512)))
     screen.blit(player3, player3_tb)
     if players["Player3"].controller == 2:
-        player3 = text(windowWidth / 25).render('Player 3', False, armies["None"].color)
+        player3 = text(windowWidth / 25).render('Player 3', False, army.armies["None"].color)
     else:
         player3 = text(windowWidth / 25).render('Player 3', False, 'White')
     player3_tb = player3.get_rect(center=(int(windowWidth / 4), int(windowHeight / 2)))
@@ -970,7 +1027,7 @@ def playerJoin():
     if players["Player3"].ready:
         playerReady = text(windowWidth / 50).render('Confirm', False, 'White')
     else:
-        playerReady = text(windowWidth / 50).render('Confirm', False, armies["None"].color)
+        playerReady = text(windowWidth / 50).render('Confirm', False, army.armies["None"].color)
     playerReady_tb = playerReady.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 6), int(windowHeight / 2) + int(windowWidth / 512)))
     pygame.draw.rect(screen, 'Black', playerReady_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -984,7 +1041,7 @@ def playerJoin():
     if players["Player3"].controller == 0:
         p1p = text(windowWidth / 40).render('Player', False, 'White')
     else:
-        p1p = text(windowWidth / 40).render('Player', False, armies["None"].color)
+        p1p = text(windowWidth / 40).render('Player', False, army.armies["None"].color)
     p1p_tb = p1p.get_rect(center=(int(windowWidth / 4) - int(windowWidth / 14) + int(windowWidth / 128),
                                   int(windowHeight / 2) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1p_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -999,7 +1056,7 @@ def playerJoin():
     if players["Player3"].controller == 1:
         p1a = text(windowWidth / 40).render('AI', False, 'White')
     else:
-        p1a = text(windowWidth / 40).render('AI', False, armies["None"].color)
+        p1a = text(windowWidth / 40).render('AI', False, army.armies["None"].color)
     p1a_tb = p1a.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 128), int(windowHeight / 2) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1a_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -1014,7 +1071,7 @@ def playerJoin():
     if players["Player3"].controller == 2:
         p1n = text(windowWidth / 40).render('None', False, 'White')
     else:
-        p1n = text(windowWidth / 40).render('None', False, armies["None"].color)
+        p1n = text(windowWidth / 40).render('None', False, army.armies["None"].color)
     p1n_tb = p1n.get_rect(center=(int(windowWidth / 4) + int(windowWidth / 17) + int(windowWidth / 128),
                                   int(windowHeight / 2) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1n_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -1026,92 +1083,95 @@ def playerJoin():
         players["Player3"].controller = 2
         players["Player3"].ready = True
 
-    if players["Player3"].faction == armies["Humans"] and players["Player3"].controller != 2:
+    if players["Player3"].faction == army.armies["Humans"] and players["Player3"].controller != 2:
         p1human = text(windowWidth / 40).render('Humans', False, 'White')
     else:
-        p1human = text(windowWidth / 40).render('Humans', False, armies["None"].color)
+        p1human = text(windowWidth / 40).render('Humans', False, army.armies["None"].color)
     p1human_tb = p1human.get_rect(
         center=(int(windowWidth / 4) - int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Humans"].color, p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Humans"].color,
+                     p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1human, p1human_tb)
     if p1human_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Humans"]) and players["Player4"].controller != 2:
+            army.armies["Humans"]) and players["Player3"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player3"].faction = armies["Humans"]
+        players["Player3"].faction = army.armies["Humans"]
 
-    if players["Player3"].faction == armies["Elves"] and players["Player3"].controller != 2:
+    if players["Player3"].faction == army.armies["Elves"] and players["Player3"].controller != 2:
         p1elves = text(windowWidth / 40).render('Elves', False, 'White')
     else:
-        p1elves = text(windowWidth / 40).render('Elves', False, armies["None"].color)
+        p1elves = text(windowWidth / 40).render('Elves', False, army.armies["None"].color)
     p1elves_tb = p1elves.get_rect(
         center=(int(windowWidth / 4) - int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Elves"].color, p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Elves"].color,
+                     p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1elves, p1elves_tb)
     if p1elves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Elves"]) and players["Player4"].controller != 2:
+            army.armies["Elves"]) and players["Player3"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player3"].faction = armies["Elves"]
+        players["Player3"].faction = army.armies["Elves"]
 
-    if players["Player3"].faction == armies["Dwarves"] and players["Player3"].controller != 2:
+    if players["Player3"].faction == army.armies["Dwarves"] and players["Player3"].controller != 2:
         p1dwarves = text(windowWidth / 40).render('Dwarves', False, 'White')
     else:
-        p1dwarves = text(windowWidth / 40).render('Dwarves', False, armies["None"].color)
+        p1dwarves = text(windowWidth / 40).render('Dwarves', False, army.armies["None"].color)
     p1dwarves_tb = p1dwarves.get_rect(
         center=(int(windowWidth / 4) - int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Dwarves"].color,
+    pygame.draw.rect(screen, army.armies["Dwarves"].color,
                      p1dwarves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1dwarves, p1dwarves_tb)
     if p1dwarves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Dwarves"]) and players["Player4"].controller != 2:
+            army.armies["Dwarves"]) and players["Player3"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player3"].faction = armies["Dwarves"]
+        players["Player3"].faction = army.armies["Dwarves"]
 
-    if players["Player3"].faction == armies["Orcs"] and players["Player3"].controller != 2:
+    if players["Player3"].faction == army.armies["Orcs"] and players["Player3"].controller != 2:
         p1orcs = text(windowWidth / 40).render('Orcs', False, 'White')
     else:
-        p1orcs = text(windowWidth / 40).render('Orcs', False, armies["None"].color)
+        p1orcs = text(windowWidth / 40).render('Orcs', False, army.armies["None"].color)
     p1orcs_tb = p1orcs.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Orcs"].color, p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Orcs"].color,
+                     p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1orcs, p1orcs_tb)
     if p1orcs_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Orcs"]) and players["Player4"].controller != 2:
+            army.armies["Orcs"]) and players["Player3"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player3"].faction = armies["Orcs"]
+        players["Player3"].faction = army.armies["Orcs"]
 
-    if players["Player3"].faction == armies["Beasts"] and players["Player3"].controller != 2:
+    if players["Player3"].faction == army.armies["Beasts"] and players["Player3"].controller != 2:
         p1beasts = text(windowWidth / 40).render('Beasts', False, 'White')
     else:
-        p1beasts = text(windowWidth / 40).render('Beasts', False, armies["None"].color)
+        p1beasts = text(windowWidth / 40).render('Beasts', False, army.armies["None"].color)
     p1beasts_tb = p1beasts.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Beasts"].color,
+    pygame.draw.rect(screen, army.armies["Beasts"].color,
                      p1beasts_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1beasts, p1beasts_tb)
     if p1beasts_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Beasts"]) and players["Player4"].controller != 2:
+            army.armies["Beasts"]) and players["Player3"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player3"].faction = armies["Beasts"]
+        players["Player3"].faction = army.armies["Beasts"]
 
-    if players["Player3"].faction == armies["Monsters"] and players["Player3"].controller != 2:
+    if players["Player3"].faction == army.armies["Monsters"] and players["Player3"].controller != 2:
         p1monsters = text(windowWidth / 40).render('Monsters', False, 'White')
     else:
-        p1monsters = text(windowWidth / 40).render('Monsters', False, armies["None"].color)
+        p1monsters = text(windowWidth / 40).render('Monsters', False, army.armies["None"].color)
     p1monsters_tb = p1monsters.get_rect(
         center=(int(windowWidth / 4) + int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Monsters"].color,
+    pygame.draw.rect(screen, army.armies["Monsters"].color,
                      p1monsters_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1monsters, p1monsters_tb)
     if p1monsters_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Monsters"]) and players["Player4"].controller != 2:
+            army.armies["Monsters"]) and players["Player3"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player3"].faction = armies["Monsters"]
+        players["Player3"].faction = army.armies["Monsters"]
 
     # ------------------------------------------------------------------------------------------
 
@@ -1120,7 +1180,7 @@ def playerJoin():
         center=(int(windowWidth / (4 / 3)) + int(windowWidth / 512), int(windowHeight / 2) + int(windowWidth / 512)))
     screen.blit(player4, player4_tb)
     if players["Player4"].controller == 2:
-        player4 = text(windowWidth / 25).render('Player 4', False, armies["None"].color)
+        player4 = text(windowWidth / 25).render('Player 4', False, army.armies["None"].color)
     else:
         player4 = text(windowWidth / 25).render('Player 4', False, 'White')
     player4_tb = player4.get_rect(center=(int(windowWidth / (4 / 3)), int(windowHeight / 2)))
@@ -1129,7 +1189,7 @@ def playerJoin():
     if players["Player4"].ready:
         playerReady = text(windowWidth / 50).render('Confirm', False, 'White')
     else:
-        playerReady = text(windowWidth / 50).render('Confirm', False, armies["None"].color)
+        playerReady = text(windowWidth / 50).render('Confirm', False, army.armies["None"].color)
     playerReady_tb = playerReady.get_rect(
         center=(int(windowWidth / (4 / 3)) - int(windowWidth / 6), int(windowHeight / 2) + int(windowWidth / 512)))
     pygame.draw.rect(screen, 'Black', playerReady_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -1143,7 +1203,7 @@ def playerJoin():
     if players["Player4"].controller == 0:
         p1p = text(windowWidth / 40).render('Player', False, 'White')
     else:
-        p1p = text(windowWidth / 40).render('Player', False, armies["None"].color)
+        p1p = text(windowWidth / 40).render('Player', False, army.armies["None"].color)
     p1p_tb = p1p.get_rect(center=(int(windowWidth / (4 / 3)) - int(windowWidth / 14) + int(windowWidth / 128),
                                   int(windowHeight / 2) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1p_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -1158,7 +1218,7 @@ def playerJoin():
     if players["Player4"].controller == 1:
         p1a = text(windowWidth / 40).render('AI', False, 'White')
     else:
-        p1a = text(windowWidth / 40).render('AI', False, armies["None"].color)
+        p1a = text(windowWidth / 40).render('AI', False, army.armies["None"].color)
     p1a_tb = p1a.get_rect(
         center=(int(windowWidth / (4 / 3)) + int(windowWidth / 128), int(windowHeight / 2) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1a_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -1173,7 +1233,7 @@ def playerJoin():
     if players["Player4"].controller == 2:
         p1n = text(windowWidth / 40).render('None', False, 'White')
     else:
-        p1n = text(windowWidth / 40).render('None', False, armies["None"].color)
+        p1n = text(windowWidth / 40).render('None', False, army.armies["None"].color)
     p1n_tb = p1n.get_rect(center=(int(windowWidth / (4 / 3)) + int(windowWidth / 17) + int(windowWidth / 128),
                                   int(windowHeight / 2) + int(windowHeight / 12)))
     pygame.draw.rect(screen, 'Black', p1n_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
@@ -1185,92 +1245,95 @@ def playerJoin():
         players["Player4"].controller = 2
         players["Player4"].ready = True
 
-    if players["Player4"].faction == armies["Humans"] and players["Player4"].controller != 2:
+    if players["Player4"].faction == army.armies["Humans"] and players["Player4"].controller != 2:
         p1human = text(windowWidth / 40).render('Humans', False, 'White')
     else:
-        p1human = text(windowWidth / 40).render('Humans', False, armies["None"].color)
+        p1human = text(windowWidth / 40).render('Humans', False, army.armies["None"].color)
     p1human_tb = p1human.get_rect(
         center=(int(windowWidth / (4 / 3)) - int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Humans"].color, p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Humans"].color,
+                     p1human_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1human, p1human_tb)
     if p1human_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Humans"]) and players["Player4"].controller != 2:
+            army.armies["Humans"]) and players["Player4"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player4"].faction = armies["Humans"]
+        players["Player4"].faction = army.armies["Humans"]
 
-    if players["Player4"].faction == armies["Elves"] and players["Player4"].controller != 2:
+    if players["Player4"].faction == army.armies["Elves"] and players["Player4"].controller != 2:
         p1elves = text(windowWidth / 40).render('Elves', False, 'White')
     else:
-        p1elves = text(windowWidth / 40).render('Elves', False, armies["None"].color)
+        p1elves = text(windowWidth / 40).render('Elves', False, army.armies["None"].color)
     p1elves_tb = p1elves.get_rect(center=(
         int(windowWidth / (4 / 3)) - int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Elves"].color, p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Elves"].color,
+                     p1elves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1elves, p1elves_tb)
     if p1elves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Elves"]) and players["Player4"].controller != 2:
+            army.armies["Elves"]) and players["Player4"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player4"].faction = armies["Elves"]
+        players["Player4"].faction = army.armies["Elves"]
 
-    if players["Player4"].faction == armies["Dwarves"] and players["Player4"].controller != 2:
+    if players["Player4"].faction == army.armies["Dwarves"] and players["Player4"].controller != 2:
         p1dwarves = text(windowWidth / 40).render('Dwarves', False, 'White')
     else:
-        p1dwarves = text(windowWidth / 40).render('Dwarves', False, armies["None"].color)
+        p1dwarves = text(windowWidth / 40).render('Dwarves', False, army.armies["None"].color)
     p1dwarves_tb = p1dwarves.get_rect(center=(
         int(windowWidth / (4 / 3)) - int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Dwarves"].color,
+    pygame.draw.rect(screen, army.armies["Dwarves"].color,
                      p1dwarves_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1dwarves, p1dwarves_tb)
     if p1dwarves_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Dwarves"]) and players["Player4"].controller != 2:
+            army.armies["Dwarves"]) and players["Player4"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player4"].faction = armies["Dwarves"]
+        players["Player4"].faction = army.armies["Dwarves"]
 
-    if players["Player4"].faction == armies["Orcs"] and players["Player4"].controller != 2:
+    if players["Player4"].faction == army.armies["Orcs"] and players["Player4"].controller != 2:
         p1orcs = text(windowWidth / 40).render('Orcs', False, 'White')
     else:
-        p1orcs = text(windowWidth / 40).render('Orcs', False, armies["None"].color)
+        p1orcs = text(windowWidth / 40).render('Orcs', False, army.armies["None"].color)
     p1orcs_tb = p1orcs.get_rect(
         center=(int(windowWidth / (4 / 3)) + int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 8))
-    pygame.draw.rect(screen, armies["Orcs"].color, p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
+    pygame.draw.rect(screen, army.armies["Orcs"].color,
+                     p1orcs_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1orcs, p1orcs_tb)
     if p1orcs_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Orcs"]) and players["Player4"].controller != 2:
+            army.armies["Orcs"]) and players["Player4"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player4"].faction = armies["Orcs"]
+        players["Player4"].faction = army.armies["Orcs"]
 
-    if players["Player4"].faction == armies["Beasts"] and players["Player4"].controller != 2:
+    if players["Player4"].faction == army.armies["Beasts"] and players["Player4"].controller != 2:
         p1beasts = text(windowWidth / 40).render('Beasts', False, 'White')
     else:
-        p1beasts = text(windowWidth / 40).render('Beasts', False, armies["None"].color)
+        p1beasts = text(windowWidth / 40).render('Beasts', False, army.armies["None"].color)
     p1beasts_tb = p1beasts.get_rect(center=(
         int(windowWidth / (4 / 3)) + int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 11))
-    pygame.draw.rect(screen, armies["Beasts"].color,
+    pygame.draw.rect(screen, army.armies["Beasts"].color,
                      p1beasts_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1beasts, p1beasts_tb)
     if p1beasts_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Beasts"]) and players["Player4"].controller != 2:
+            army.armies["Beasts"]) and players["Player4"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player4"].faction = armies["Beasts"]
+        players["Player4"].faction = army.armies["Beasts"]
 
-    if players["Player4"].faction == armies["Monsters"] and players["Player4"].controller != 2:
+    if players["Player4"].faction == army.armies["Monsters"] and players["Player4"].controller != 2:
         p1monsters = text(windowWidth / 40).render('Monsters', False, 'White')
     else:
-        p1monsters = text(windowWidth / 40).render('Monsters', False, armies["None"].color)
+        p1monsters = text(windowWidth / 40).render('Monsters', False, army.armies["None"].color)
     p1monsters_tb = p1monsters.get_rect(center=(
         int(windowWidth / (4 / 3)) + int(windowWidth / 16), int(windowHeight / 2) + int(windowHeight / 48) * 14))
-    pygame.draw.rect(screen, armies["Monsters"].color,
+    pygame.draw.rect(screen, army.armies["Monsters"].color,
                      p1monsters_tb.inflate(int(windowWidth / 192), int(windowWidth / 192)),
                      border_radius=int(windowWidth / 425))
     screen.blit(p1monsters, p1monsters_tb)
     if p1monsters_tb.collidepoint(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] and player.isAvailable(
-            armies["Monsters"]) and players["Player4"].controller != 2:
+            army.armies["Monsters"]) and players["Player4"].controller != 2:
         pygame.mixer.Sound.play(select_sound)
-        players["Player4"].faction = armies["Monsters"]
+        players["Player4"].faction = army.armies["Monsters"]
 
     # ------------------------------------------------------------------------------------------
 
@@ -1286,7 +1349,7 @@ def playerJoin():
             battleBegin_tb = battleBegin.get_rect(center=(int(windowWidth / 2), int(windowHeight / 3)))
             screen.blit(battleBegin, battleBegin_tb)
         else:
-            battleBegin = text(windowWidth / 20).render('TO BATTLE', False, armies["None"].color)
+            battleBegin = text(windowWidth / 20).render('TO BATTLE', False, army.armies["None"].color)
             battleBegin_tb = battleBegin.get_rect(center=(int(windowWidth / 2), int(windowHeight / 3)))
             screen.blit(battleBegin, battleBegin_tb)
         if battleBegin_tb.collidepoint(pygame.mouse.get_pos()):
@@ -1297,24 +1360,129 @@ def playerJoin():
             screen.blit(battleBegin, battleBegin_tb)
             if pygame.mouse.get_pressed()[0]:
                 pygame.mixer.Sound.play(select_sound)
+                global gameMap
+                gameMap = createMap(units, players["Player1"], players["Player2"], players["Player3"],
+                                    players["Player4"])
                 gameState = 0
-                # fade(screen, 'Images/playerJoin.png')
                 return
     else:
-        battleBegin = text(windowWidth / 20).render('TO BATTLE', False, armies["None"].color)
+        battleBegin = text(windowWidth / 20).render('TO BATTLE', False, army.armies["None"].color)
         battleBegin_tb = battleBegin.get_rect(center=(int(windowWidth / 2), int(windowHeight / 3)))
         screen.blit(battleBegin, battleBegin_tb)
 
     showMenuButton()
 
 
-battleMap = pygame.image.load('Images/SeniorProjectMap.png').convert_alpha()
 center = 17
+
+turnState = 0
+# 0 - in menu
+# 1 - movement
+# 2 - attacking
+# 3 - ability
+# 4 - defending
+# 5 - end turn
+
+
+
+def showNext(nextTurn):
+    nextUnitName_B = text(windowWidth / 40).render('Next: ' + nextTurn.name, False, 'Black')
+    nextUnitName_tb_B = nextUnitName_B.get_rect(
+        center=(int(windowWidth / 2) + int(windowWidth / 512), int(windowWidth / 64) + int(windowWidth / 512)))
+    nextUnitName = text(windowWidth / 40).render('Next: ' + nextTurn.name, False, 'White')
+    nextUnitName_tb = nextUnitName.get_rect(center=(int(windowWidth / 2), int(windowWidth / 64)))
+    pygame.draw.rect(screen, army.armies[nextTurn.allegiance].color,
+                     nextUnitName_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                     border_radius=int(windowWidth / 100))
+    screen.blit(nextUnitName_B, nextUnitName_tb_B)
+    screen.blit(nextUnitName, nextUnitName_tb)
+
+
+def showMovement(troop, spaces):
+    global turnState
+    troop.moved = True
+    turnState = 0
+
+
+def takeTurn(currentTurn):
+    global turnState
+    global center
+    center = currentTurn.currentY
+    if turnState == 0:
+        pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color, Rect((int(windowWidth / 3), int(windowHeight / (6 / 5))), (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
+        unitName_B = text(windowWidth / 35).render(currentTurn.name, False, 'Black')
+        unitName_tb_B = unitName_B.get_rect(
+            center=(int(windowWidth / 2) + int(windowWidth / 512), int(windowHeight / (6 / 5)) - int(windowWidth / 64) + int(windowWidth / 512)))
+        unitName = text(windowWidth / 35).render(currentTurn.name, False, 'White')
+        unitName_tb = unitName.get_rect(
+            center=(int(windowWidth / 2), int(windowHeight / (6 / 5)) - int(windowWidth / 64)))
+        pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
+                         unitName_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                         border_radius=int(windowWidth / 100))
+        screen.blit(unitName_B, unitName_tb_B)
+        screen.blit(unitName, unitName_tb)
+
+        if currentTurn.moved:
+            move = text(windowWidth / 30).render('Move', False, army.armies['None'].color)
+        else:
+            move = text(windowWidth / 30).render('Move', False, 'White')
+        move_tb = move.get_rect(center=(int(windowWidth / 2 - windowWidth / 12), int(windowHeight / (24 / 21))))
+        if move_tb.collidepoint(pygame.mouse.get_pos()) and not currentTurn.moved:
+            pygame.draw.rect(screen, 'Black', move_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=int(windowWidth / 425))
+            if pygame.mouse.get_pressed()[0]:
+                turnState = 1
+        screen.blit(move, move_tb)
+
+        if currentTurn.acted:
+            attack = text(windowWidth / 30).render('Attack', False, army.armies['None'].color)
+        else:
+            attack = text(windowWidth / 30).render('Attack', False, 'White')
+        attack_tb = attack.get_rect(center=(int(windowWidth / 2 - windowWidth / 12), int(windowHeight / (24 / 23))))
+        if attack_tb.collidepoint(pygame.mouse.get_pos()) and not currentTurn.acted:
+            pygame.draw.rect(screen, 'Black', attack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=int(windowWidth / 425))
+            if pygame.mouse.get_pressed()[0]:
+                currentTurn.acted = True
+        screen.blit(attack, attack_tb)
+
+        if currentTurn.acted:
+            ability = text(windowWidth / 30).render('Ability', False, army.armies['None'].color)
+        else:
+            ability = text(windowWidth / 30).render('Ability', False, 'White')
+        ability_tb = ability.get_rect(center=(int(windowWidth / 2 + windowWidth / 12), int(windowHeight / (24 / 21))))
+        if ability_tb.collidepoint(pygame.mouse.get_pos()) and not currentTurn.acted:
+            pygame.draw.rect(screen, 'Black', ability_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=int(windowWidth / 425))
+            if pygame.mouse.get_pressed()[0]:
+                currentTurn.acted = True
+        screen.blit(ability, ability_tb)
+
+        endTurn = text(windowWidth / 30).render('End Turn', False, 'White')
+        endTurn_tb = endTurn.get_rect(center=(int(windowWidth / 2 + windowWidth / 12), int(windowHeight / (24 / 23))))
+        if endTurn_tb.collidepoint(pygame.mouse.get_pos()):
+            pygame.draw.rect(screen, 'Black', endTurn_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=int(windowWidth / 425))
+            if pygame.mouse.get_pressed()[0]:
+                currentTurn.moved = False
+                currentTurn.acted = False
+                nextTroop()
+                pygame.mouse.set_pos((int(windowWidth / 2), int(windowHeight / (6 / 5)) - int(windowWidth / 64)))
+        screen.blit(endTurn, endTurn_tb)
+
+    if turnState == 1:
+        showMovement(currentTurn, currentTurn.getNextMoves())
+
 
 while running:
     updateGameState(gameState)
+    currentStep = steps[int((currentFrame % 40) / 10)]
     # poll for events
     if gameState == 0:
+
+        currentStep = steps[int((currentFrame % 60) / 15)]
+        battleMap = pygame.image.load('Images/SeniorProjectMap.png').convert_alpha()
+        battleMap = renderMap(battleMap, currentStep)
         battleMap = pygame.transform.scale(battleMap, (windowWidth, windowWidth))
         tileSize = int(windowWidth / 33)
         cameraCenter = -int(center - 8) * tileSize
@@ -1325,12 +1493,26 @@ while running:
 
         screen.blit(battleMap, (0, cameraCenter))
 
+        nowGo, nextGo = advance()
+        showNext(nextGo)
+        currentPlayer = None
+        for controller in players.values():
+            if controller.faction == army.armies[nowGo.allegiance]:
+                currentPlayer = controller
+                break
+        if currentPlayer.controller == 0:
+            takeTurn(nowGo)
+        elif currentPlayer.controller == 1:
+            enemyAI.takeTurn(nowGo, nextGo)
+        else:
+            continue
+
         fullMap = text(windowWidth / 40).render('Full Map', False, 'White')
         fullMap_tb = fullMap.get_rect(center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
         screen.blit(fullMap, fullMap_tb)
         if fullMap_tb.collidepoint(pygame.mouse.get_pos()):
             pygame.draw.rect(screen, 'Black', fullMap_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
-                             border_radius=3)
+                             border_radius=int(windowWidth / 425))
             fullMap = text(windowWidth / 40).render('Full Map', False, 'White')
             fullMap_tb = fullMap.get_rect(
                 center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
@@ -1339,10 +1521,10 @@ while running:
                 background = pygame.image.load('Images/playerJoin.png').convert()
                 background = pygame.transform.scale(background, (windowWidth, windowHeight))
                 screen.blit(background, (0, 0))
-                mapViewImg = pygame.image.load('Images/SeniorProjectMap.png').convert_alpha()
-                mapView = pygame.transform.scale(mapViewImg, (windowHeight, windowHeight))
+                mapView = pygame.transform.scale(battleMap, (windowHeight, windowHeight))
                 fullMap = mapView.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2)))
                 screen.blit(mapView, fullMap)
+        showMenuButton(check=True)
 
     # pygame.QUIT event means the user clicked X to close your window
     for event in pygame.event.get():
@@ -1364,6 +1546,5 @@ while running:
     # independent physics.
     dt = clock.tick(60) / 1000
     currentFrame += 1
-    currentStep = steps[int((currentFrame % 60) / 15)]
 
 pygame.quit()
