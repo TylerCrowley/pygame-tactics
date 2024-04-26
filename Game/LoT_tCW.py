@@ -31,6 +31,7 @@ pygame.mixer.music.play(-1)
 
 select_sound = pygame.mixer.Sound('Assets/Sounds/select.mp3')
 hover_sound = pygame.mixer.Sound('Assets/Sounds/hover.mp3')
+battleMap = pygame.image.load('Images/SeniorProjectMap.png').convert_alpha()
 
 # Global variables
 hovering = False
@@ -51,11 +52,10 @@ for unit in (zip(*[iter(unitsFile)] * 27)):
     # Add each unit object to the diction, the key is the unitID
     units.update({unit[0]: Unit(unit[1:])})
 
-
 players = {"Player1": player.Player(army.armies["Humans"], 0, False),
-               "Player2": player.Player(army.armies["Elves"], 0, False),
-               "Player3": player.Player(army.armies["Orcs"], 0, False),
-               "Player4": player.Player(army.armies["Beasts"], 0, False)}
+           "Player2": player.Player(army.armies["Elves"], 0, False),
+           "Player3": player.Player(army.armies["Orcs"], 0, False),
+           "Player4": player.Player(army.armies["Beasts"], 0, False)}
 
 
 def updateGameState(state):
@@ -91,12 +91,16 @@ def playMusic(filename):
         pygame.mixer.music.play(-1)
 
 
-def resetPlayers():
+def resetGame():
     global players
+    global unitsFile
     players = {"Player1": player.Player(army.armies["Humans"], 0, False),
                "Player2": player.Player(army.armies["Elves"], 0, False),
                "Player3": player.Player(army.armies["Orcs"], 0, False),
                "Player4": player.Player(army.armies["Beasts"], 0, False)}
+    for troop in (zip(*[iter(unitsFile)] * 27)):
+        # Add each unit object to the diction, the key is the unitID
+        units.update({troop[0]: Unit(troop[1:])})
 
 
 checking = False
@@ -115,7 +119,9 @@ def showMenuButton(check=False):
     screen.blit(menuButton, menuButton_tb)
 
     if checking:
-        pygame.draw.rect(screen, army.armies['None'].color, Rect((int(windowWidth / 3), int(windowHeight / (12 / 5))), (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
+        pygame.draw.rect(screen, army.armies['None'].color, Rect((int(windowWidth / 3), int(windowHeight / (12 / 5))),
+                                                                 (int(windowWidth / 3), int(windowHeight / 6))),
+                         border_radius=int(windowWidth / 100))
         areYouSure = text(windowWidth / 40).render('Quit to the menu?', False, 'White')
         areYouSure_tb = areYouSure.get_rect(center=(windowWidth / 2, windowHeight / 2 - windowWidth / 32))
         screen.blit(areYouSure, areYouSure_tb)
@@ -127,7 +133,8 @@ def showMenuButton(check=False):
         noQuit_tb = noQuit.get_rect(center=(windowWidth / 2 - windowWidth / 12, windowHeight / 2 + windowWidth / 48))
         screen.blit(noQuit, noQuit_tb)
         if noQuit_tb.collidepoint(pygame.mouse.get_pos()):
-            pygame.draw.rect(screen, 'Black', noQuit_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=3)
+            pygame.draw.rect(screen, 'Black', noQuit_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=3)
             screen.blit(noQuit, noQuit_tb)
             if pygame.mouse.get_pressed()[0]:
                 pygame.mixer.Sound.play(select_sound)
@@ -144,13 +151,14 @@ def showMenuButton(check=False):
             if pygame.mouse.get_pressed()[0]:
                 pygame.mixer.Sound.play(select_sound)
                 checking = False
-                resetPlayers()
+                resetGame()
                 gameState = 1
                 fade(screen, 'Images/MainMenu3.jpg')
                 return
 
     if menuButton_tb.collidepoint(pygame.mouse.get_pos()) and not checking:
-        pygame.draw.rect(screen, 'Black', menuButton_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)), border_radius=3)
+        pygame.draw.rect(screen, 'Black', menuButton_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                         border_radius=3)
         menuButton = text(windowWidth / 40).render('Main Menu', False, 'White')
         menuButton_tb = menuButton.get_rect(center=(windowWidth / 14, windowHeight - windowHeight / 50))
         screen.blit(menuButton, menuButton_tb)
@@ -1374,8 +1382,11 @@ def playerJoin():
 
 
 center = 17
+cameraCenter = 17
 
 turnState = 0
+
+
 # 0 - in menu
 # 1 - movement
 # 2 - attacking
@@ -1383,6 +1394,11 @@ turnState = 0
 # 4 - defending
 # 5 - end turn
 
+
+def updateTurnState(state):
+    global turnState
+    turnState = state
+    screen.blit(renderMap(battleMap, currentStep), (0, cameraCenter))
 
 
 def showNext(nextTurn):
@@ -1398,10 +1414,55 @@ def showNext(nextTurn):
     screen.blit(nextUnitName, nextUnitName_tb)
 
 
-def showMovement(troop, spaces):
-    global turnState
-    troop.moved = True
-    turnState = 0
+def showMovement(troop):
+    movementSurface = battleMap.copy()
+    movementSurface.fill(Color(0, 0, 0, 0))
+    moveOkay = pygame.image.load('Images/moveOkay.png').convert_alpha()
+    moveOkay = pygame.transform.scale(moveOkay, (movementSurface.get_width() / 33, movementSurface.get_width() / 33))
+    moveBad = pygame.image.load('Images/moveBad.png').convert_alpha()
+    moveBad = pygame.transform.scale(moveBad, (movementSurface.get_width() / 33, movementSurface.get_width() / 33))
+    moveChoose = pygame.image.load('Images/moveChoose.png').convert_alpha()
+    moveChoose = pygame.transform.scale(moveChoose,
+                                        (movementSurface.get_width() / 33, movementSurface.get_width() / 33))
+    moveCurrent = pygame.image.load('Images/moveCurrent.png').convert_alpha()
+    moveCurrent = pygame.transform.scale(moveCurrent,
+                                         (movementSurface.get_width() / 33, movementSurface.get_width() / 33))
+    spaces = troop.getNextMoves()
+    for space in spaces:
+        x, y = space
+        if spaces[space][0]:
+            mouseX, mouseY = pygame.mouse.get_pos()
+            mouseY -= cameraCenter
+            if movementSurface.get_width() / 33 * (
+                    x - 1) <= mouseX <= movementSurface.get_width() / 33 * x and movementSurface.get_width() / 33 * (
+                    y - 1) <= mouseY <= movementSurface.get_width() / 33 * y:
+                movementSurface.blit(moveChoose, (
+                movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+                if abs(troop.currentX - x) > abs(troop.currentY - y):
+                    if troop.currentX > x:
+                        troop.facing = 1
+                    elif troop.currentX < x:
+                        troop.facing = 2
+                elif abs(troop.currentX - x) < abs(troop.currentY - y):
+                    if troop.currentY > y:
+                        troop.facing = 3
+                    elif troop.currentY < y:
+                        troop.facing = 0
+                if pygame.mouse.get_pressed()[0]:
+                    updatePosition(troop.currentX, troop.currentY, x, y)
+                    troop.moved = True
+                    updateTurnState(0)
+            else:
+                movementSurface.blit(moveOkay, (
+                movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+        elif x == troop.currentX and y == troop.currentY:
+            movementSurface.blit(moveCurrent, (
+            movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+        else:
+            movementSurface.blit(moveBad, (
+            movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+    movementSurface.set_alpha(154)
+    screen.blit(movementSurface, (0, cameraCenter))
 
 
 def takeTurn(currentTurn):
@@ -1409,10 +1470,13 @@ def takeTurn(currentTurn):
     global center
     center = currentTurn.currentY
     if turnState == 0:
-        pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color, Rect((int(windowWidth / 3), int(windowHeight / (6 / 5))), (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
+        pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
+                         Rect((int(windowWidth / 3), int(windowHeight / (6 / 5))),
+                              (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
         unitName_B = text(windowWidth / 35).render(currentTurn.name, False, 'Black')
         unitName_tb_B = unitName_B.get_rect(
-            center=(int(windowWidth / 2) + int(windowWidth / 512), int(windowHeight / (6 / 5)) - int(windowWidth / 64) + int(windowWidth / 512)))
+            center=(int(windowWidth / 2) + int(windowWidth / 512),
+                    int(windowHeight / (6 / 5)) - int(windowWidth / 64) + int(windowWidth / 512)))
         unitName = text(windowWidth / 35).render(currentTurn.name, False, 'White')
         unitName_tb = unitName.get_rect(
             center=(int(windowWidth / 2), int(windowHeight / (6 / 5)) - int(windowWidth / 64)))
@@ -1431,7 +1495,9 @@ def takeTurn(currentTurn):
             pygame.draw.rect(screen, 'Black', move_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
                              border_radius=int(windowWidth / 425))
             if pygame.mouse.get_pressed()[0]:
-                turnState = 1
+                updateTurnState(1)
+                pygame.mouse.set_pos(windowWidth / 33 * (currentTurn.currentX - 0.5),
+                                     windowWidth / 33 * (currentTurn.currentY - 0.5) + cameraCenter)
         screen.blit(move, move_tb)
 
         if currentTurn.acted:
@@ -1471,7 +1537,7 @@ def takeTurn(currentTurn):
         screen.blit(endTurn, endTurn_tb)
 
     if turnState == 1:
-        showMovement(currentTurn, currentTurn.getNextMoves())
+        showMovement(currentTurn)
 
 
 while running:
@@ -1481,8 +1547,7 @@ while running:
     if gameState == 0:
 
         currentStep = steps[int((currentFrame % 60) / 15)]
-        battleMap = pygame.image.load('Images/SeniorProjectMap.png').convert_alpha()
-        battleMap = renderMap(battleMap, currentStep)
+        troopMap = renderMap(battleMap, currentStep)
         battleMap = pygame.transform.scale(battleMap, (windowWidth, windowWidth))
         tileSize = int(windowWidth / 33)
         cameraCenter = -int(center - 8) * tileSize
@@ -1492,6 +1557,7 @@ while running:
             cameraCenter = windowHeight - windowWidth
 
         screen.blit(battleMap, (0, cameraCenter))
+        screen.blit(troopMap, (0, cameraCenter))
 
         nowGo, nextGo = advance()
         showNext(nextGo)
@@ -1507,23 +1573,45 @@ while running:
         else:
             continue
 
-        fullMap = text(windowWidth / 40).render('Full Map', False, 'White')
-        fullMap_tb = fullMap.get_rect(center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
-        screen.blit(fullMap, fullMap_tb)
-        if fullMap_tb.collidepoint(pygame.mouse.get_pos()):
-            pygame.draw.rect(screen, 'Black', fullMap_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
-                             border_radius=int(windowWidth / 425))
-            fullMap = text(windowWidth / 40).render('Full Map', False, 'White')
-            fullMap_tb = fullMap.get_rect(
-                center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
+        if turnState == 0:
+            fullMap = text(windowWidth / 40).render('Full Map', False, 'Black')
+            fullMap_tb = fullMap.get_rect(center=(windowWidth - windowWidth / 16 + int(windowWidth / 512),
+                                                  windowHeight - windowHeight / 50 + int(windowWidth / 512)))
             screen.blit(fullMap, fullMap_tb)
-            if pygame.mouse.get_pressed()[0]:
-                background = pygame.image.load('Images/playerJoin.png').convert()
-                background = pygame.transform.scale(background, (windowWidth, windowHeight))
-                screen.blit(background, (0, 0))
-                mapView = pygame.transform.scale(battleMap, (windowHeight, windowHeight))
-                fullMap = mapView.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2)))
-                screen.blit(mapView, fullMap)
+            fullMap = text(windowWidth / 40).render('Full Map', False, 'White')
+            fullMap_tb = fullMap.get_rect(center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
+            screen.blit(fullMap, fullMap_tb)
+            if fullMap_tb.collidepoint(pygame.mouse.get_pos()):
+                pygame.draw.rect(screen, 'Black', fullMap_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                                 border_radius=int(windowWidth / 425))
+                fullMap = text(windowWidth / 40).render('Full Map', False, 'White')
+                fullMap_tb = fullMap.get_rect(
+                    center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
+                screen.blit(fullMap, fullMap_tb)
+                if pygame.mouse.get_pressed()[0]:
+                    background = pygame.image.load('Images/playerJoin.png').convert()
+                    background = pygame.transform.scale(background, (windowWidth, windowHeight))
+                    screen.blit(background, (0, 0))
+                    mapView = pygame.transform.scale(renderMap(battleMap, currentStep), (windowHeight, windowHeight))
+                    fullMap = mapView.get_rect(center=(int(windowWidth / 2), int(windowHeight / 2)))
+                    screen.blit(mapView, fullMap)
+        else:
+            cancel = text(windowWidth / 40).render('Cancel', False, 'Black')
+            cancel_tb = cancel.get_rect(center=(windowWidth - windowWidth / 16 + int(windowWidth / 512),
+                                                windowHeight - windowHeight / 50 + int(windowWidth / 512)))
+            screen.blit(cancel, cancel_tb)
+            cancel = text(windowWidth / 40).render('Cancel', False, 'White')
+            cancel_tb = cancel.get_rect(center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
+            screen.blit(cancel, cancel_tb)
+            if cancel_tb.collidepoint(pygame.mouse.get_pos()):
+                pygame.draw.rect(screen, 'Black', cancel_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                                 border_radius=int(windowWidth / 425))
+                cancel = text(windowWidth / 40).render('Cancel', False, 'White')
+                cancel_tb = cancel.get_rect(
+                    center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
+                screen.blit(cancel, cancel_tb)
+                if pygame.mouse.get_pressed()[0]:
+                    updateTurnState(0)
         showMenuButton(check=True)
 
     # pygame.QUIT event means the user clicked X to close your window
