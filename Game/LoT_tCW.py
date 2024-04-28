@@ -11,6 +11,7 @@ from battleMap import *
 import enemyAI
 import random
 import time
+import action
 
 # pygame setup
 pygame.init()
@@ -37,6 +38,7 @@ battleMap = pygame.image.load('Images/SeniorProjectMap.png').convert_alpha()
 hovering = False
 selectedArmyInspect = 0
 selectedUnitInspect = 0
+victor = None
 
 steps = [0, 1, 2, 1]
 currentStep = steps[0]
@@ -66,6 +68,7 @@ def updateGameState(state):
     # 3 - Threnor Units
     # 4 - Chaos Units
     # 5 - Player Join
+    # 6 - Game Over
     if state == 0:
         return
     elif state == 1:
@@ -78,6 +81,8 @@ def updateGameState(state):
         chaosUnits()
     elif state == 5:
         playerJoin()
+    elif state == 6:
+        victoryScreen(victor)
 
 
 def playMusic(filename):
@@ -607,7 +612,7 @@ def showUnitStats(unitID, color):
                      border_radius=int(windowWidth / 425))
     screen.blit(unitStats, unitStats_tb)
 
-    unitAttack = text(windowWidth / 40).render(str(units[unitID].attackAction.name), False, 'White')
+    unitAttack = text(windowWidth / 50).render(str(units[unitID].attackAction.name), False, 'White')
     unitAttack_tb = unitAttack.get_rect(
         center=(int(windowWidth / 6) - int(windowWidth / 13), int(windowHeight / (5 / 3))))
     pygame.draw.rect(screen, color, unitAttack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
@@ -642,7 +647,7 @@ def showUnitStats(unitID, color):
                      border_radius=int(windowWidth / 425))
     screen.blit(unitAttack, unitAttack_tb)
 
-    unitAbility = text(windowWidth / 40).render(str(units[unitID].abilityAction.name), False, 'White')
+    unitAbility = text(windowWidth / 50).render(str(units[unitID].abilityAction.name), False, 'White')
     unitAbility_tb = unitAbility.get_rect(
         center=(int(windowWidth / 6) + int(windowWidth / 13), int(windowHeight / (5 / 3))))
     pygame.draw.rect(screen, color, unitAbility_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
@@ -1391,7 +1396,7 @@ turnState = 0
 # 1 - movement
 # 2 - attacking
 # 3 - ability
-# 4 - defending
+# 4 - playing animation
 # 5 - end turn
 
 
@@ -1415,6 +1420,7 @@ def showNext(nextTurn):
 
 
 def showMovement(troop):
+    global center
     movementSurface = battleMap.copy()
     movementSurface.fill(Color(0, 0, 0, 0))
     moveOkay = pygame.image.load('Images/moveOkay.png').convert_alpha()
@@ -1437,7 +1443,7 @@ def showMovement(troop):
                     x - 1) <= mouseX <= movementSurface.get_width() / 33 * x and movementSurface.get_width() / 33 * (
                     y - 1) <= mouseY <= movementSurface.get_width() / 33 * y:
                 movementSurface.blit(moveChoose, (
-                movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+                    movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
                 if abs(troop.currentX - x) > abs(troop.currentY - y):
                     if troop.currentX > x:
                         troop.facing = 1
@@ -1449,27 +1455,77 @@ def showMovement(troop):
                     elif troop.currentY < y:
                         troop.facing = 0
                 if pygame.mouse.get_pressed()[0]:
+                    pygame.mixer.Sound.play(select_sound)
                     updatePosition(troop.currentX, troop.currentY, x, y)
                     troop.moved = True
                     updateTurnState(0)
             else:
                 movementSurface.blit(moveOkay, (
-                movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+                    movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
         elif x == troop.currentX and y == troop.currentY:
             movementSurface.blit(moveCurrent, (
-            movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+                movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
         else:
             movementSurface.blit(moveBad, (
-            movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
+                movementSurface.get_width() / 33 * (x - 1), movementSurface.get_height() / 33 * (y - 1)))
     movementSurface.set_alpha(154)
     screen.blit(movementSurface, (0, cameraCenter))
+
+
+actions = None
+effects = {}
+effectFrame = 0
+
+
+def showAction(troop, act):
+    global center
+    global actions
+    global effects
+    actionSurface = battleMap.copy()
+    actionSurface.fill(Color(0, 0, 0, 0))
+    actionRange = pygame.image.load('Images/moveOkay.png').convert_alpha()
+    actionRange = pygame.transform.scale(actionRange, (actionSurface.get_width() / 33, actionSurface.get_width() / 33))
+    currentSpot = pygame.image.load('Images/moveCurrent.png').convert_alpha()
+    currentSpot = pygame.transform.scale(currentSpot, (actionSurface.get_width() / 33, actionSurface.get_width() / 33))
+    actionEffect = pygame.image.load('Images/moveChoose.png').convert_alpha()
+    actionEffect = pygame.transform.scale(actionEffect, (actionSurface.get_width() / 33, actionSurface.get_width() / 33))
+    if act.range > 0:
+        spaces = action.getArea(troop.currentX, troop.currentY, act.range)
+        for space in spaces:
+            x, y = space
+            if x == troop.currentX and y == troop.currentY:
+                actionSurface.blit(currentSpot, (actionSurface.get_width() / 33 * (x - 1), actionSurface.get_height() / 33 * (y - 1)))
+            else:
+                actionSurface.blit(actionRange, (actionSurface.get_width() / 33 * (x - 1), actionSurface.get_height() / 33 * (y - 1)))
+            mouseX, mouseY = pygame.mouse.get_pos()
+            mouseY -= cameraCenter
+            if actionSurface.get_width() / 33 * (x - 1) <= mouseX <= actionSurface.get_width() / 33 * x and actionSurface.get_width() / 33 * (y - 1) <= mouseY <= actionSurface.get_width() / 33 * y:
+                effectSpaces = action.getArea(x, y, act.area - 1)
+                for effectSpace in effectSpaces:
+                    xz, yz = effectSpace
+                    actionSurface.blit(actionEffect, (actionSurface.get_width() / 33 * (xz - 1), actionSurface.get_height() / 33 * (yz - 1)))
+                if pygame.mouse.get_pressed()[0] and not (actionSurface.get_width() / 33 * (troop.currentX - 1) <= mouseX <= actionSurface.get_width() / 33 * troop.currentX and actionSurface.get_width() / 33 * (troop.currentY - 1) <= mouseY <= actionSurface.get_width() / 33 * troop.currentY):
+                    pygame.mixer.Sound.play(select_sound)
+                    actions = act
+                    effects = effectSpaces
+                    updateTurnState(4)
+    else:
+        actions = act
+        effects = {(troop.currentX, troop.currentY)}
+        updateTurnState(4)
+
+    actionSurface.set_alpha(154)
+    screen.blit(actionSurface, (0, cameraCenter))
+
+
+damageScreen = battleMap.copy()
 
 
 def takeTurn(currentTurn):
     global turnState
     global center
-    center = currentTurn.currentY
     if turnState == 0:
+        center = currentTurn.currentY
         pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
                          Rect((int(windowWidth / 3), int(windowHeight / (6 / 5))),
                               (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
@@ -1495,33 +1551,40 @@ def takeTurn(currentTurn):
             pygame.draw.rect(screen, 'Black', move_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
                              border_radius=int(windowWidth / 425))
             if pygame.mouse.get_pressed()[0]:
+                pygame.mixer.Sound.play(select_sound)
                 updateTurnState(1)
                 pygame.mouse.set_pos(windowWidth / 33 * (currentTurn.currentX - 0.5),
                                      windowWidth / 33 * (currentTurn.currentY - 0.5) + cameraCenter)
         screen.blit(move, move_tb)
 
         if currentTurn.acted:
-            attack = text(windowWidth / 30).render('Attack', False, army.armies['None'].color)
+            attack = text(windowWidth / 35).render(currentTurn.attackAction.name, False, army.armies['None'].color)
         else:
-            attack = text(windowWidth / 30).render('Attack', False, 'White')
+            attack = text(windowWidth / 35).render(currentTurn.attackAction.name, False, 'White')
         attack_tb = attack.get_rect(center=(int(windowWidth / 2 - windowWidth / 12), int(windowHeight / (24 / 23))))
         if attack_tb.collidepoint(pygame.mouse.get_pos()) and not currentTurn.acted:
             pygame.draw.rect(screen, 'Black', attack_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
                              border_radius=int(windowWidth / 425))
             if pygame.mouse.get_pressed()[0]:
-                currentTurn.acted = True
+                pygame.mixer.Sound.play(select_sound)
+                updateTurnState(2)
+                pygame.mouse.set_pos(windowWidth / 33 * (currentTurn.currentX - 0.5),
+                                     windowWidth / 33 * (currentTurn.currentY - 0.5) + cameraCenter)
         screen.blit(attack, attack_tb)
 
         if currentTurn.acted:
-            ability = text(windowWidth / 30).render('Ability', False, army.armies['None'].color)
+            ability = text(windowWidth / 35).render(currentTurn.abilityAction.name, False, army.armies['None'].color)
         else:
-            ability = text(windowWidth / 30).render('Ability', False, 'White')
+            ability = text(windowWidth / 35).render(currentTurn.abilityAction.name, False, 'White')
         ability_tb = ability.get_rect(center=(int(windowWidth / 2 + windowWidth / 12), int(windowHeight / (24 / 21))))
         if ability_tb.collidepoint(pygame.mouse.get_pos()) and not currentTurn.acted:
             pygame.draw.rect(screen, 'Black', ability_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
                              border_radius=int(windowWidth / 425))
             if pygame.mouse.get_pressed()[0]:
-                currentTurn.acted = True
+                pygame.mixer.Sound.play(select_sound)
+                updateTurnState(3)
+                pygame.mouse.set_pos(windowWidth / 33 * (currentTurn.currentX - 0.5),
+                                     windowWidth / 33 * (currentTurn.currentY - 0.5) + cameraCenter)
         screen.blit(ability, ability_tb)
 
         endTurn = text(windowWidth / 30).render('End Turn', False, 'White')
@@ -1530,6 +1593,7 @@ def takeTurn(currentTurn):
             pygame.draw.rect(screen, 'Black', endTurn_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
                              border_radius=int(windowWidth / 425))
             if pygame.mouse.get_pressed()[0]:
+                pygame.mixer.Sound.play(select_sound)
                 currentTurn.moved = False
                 currentTurn.acted = False
                 nextTroop()
@@ -1539,12 +1603,70 @@ def takeTurn(currentTurn):
     if turnState == 1:
         showMovement(currentTurn)
 
+    if turnState == 2:
+        showAction(currentTurn, currentTurn.attackAction)
+
+    if turnState == 3:
+        showAction(currentTurn, currentTurn.abilityAction)
+
+    if turnState == 4:
+        global damageScreen
+        global effectFrame
+        global actions
+        global effects
+        effectFrame += 1
+        if effectFrame < 60:
+            screen.blit(actions.actionSprite.playAnimation(effects, int(effectFrame / 12), battleMap), (0, cameraCenter))
+        else:
+            if effectFrame == 60:
+                damageScreen = actions.doAction(effects, currentTurn, battleMap)
+            if effectFrame < 120:
+                screen.blit(damageScreen, (0, cameraCenter))
+            else:
+                currentTurn.acted = True
+                actions = None
+                effects = {}
+                effectFrame = 0
+                updateTurnState(0)
+
+
+def victoryScreen(faction="Nobody"):
+    playMusic('inspiring-cinematic-ambient-116199.mp3')
+    victoryImage = pygame.image.load('Images/victory.png').convert_alpha()
+    victoryImage = pygame.transform.scale(victoryImage, (windowWidth, windowHeight))
+    screen.blit(victoryImage, (0, 0))
+    winnerTextB = text(windowWidth / 10).render('Victory for', False, 'Black')
+    winnerText_tbB = winnerTextB.get_rect(center=(windowWidth / 2 + windowWidth / 128, windowHeight / 3 + windowWidth / 128))
+    winnerText = text(windowWidth / 10).render('Victory for', False, 'White')
+    winnerText_tb = winnerText.get_rect(center=(windowWidth / 2, windowHeight / 3))
+    victorTextB = text(windowWidth / 10).render(str(faction), False, 'Black')
+    victorText_tbB = victorTextB.get_rect(center=(windowWidth / 2 + windowWidth / 128, windowHeight / (3 / 2) + windowWidth / 128))
+    victorText = text(windowWidth / 10).render(str(faction), False, 'White')
+    victorText_tb = victorText.get_rect(center=(windowWidth / 2, windowHeight / (3 / 2)))
+    screen.blit(winnerTextB, winnerText_tbB)
+    screen.blit(winnerText, winnerText_tb)
+    screen.blit(victorTextB, victorText_tbB)
+    screen.blit(victorText, victorText_tb)
+    showMenuButton(check=True)
+
 
 while running:
     updateGameState(gameState)
     currentStep = steps[int((currentFrame % 40) / 10)]
     # poll for events
     if gameState == 0:
+
+        victors = 0
+        for play in player.allPlayers:
+            if play.controller != 2 and play.standing > 0:
+                victors += 1
+        if victors <= 1:
+            victor = None
+            for play in player.allPlayers:
+                if play.controller != 2 and play.standing > 0:
+                    victor = list(army.armies.keys())[list(army.armies.values()).index(play.faction)]
+            gameState = 6
+            continue
 
         currentStep = steps[int((currentFrame % 60) / 15)]
         troopMap = renderMap(battleMap, currentStep)
@@ -1611,6 +1733,7 @@ while running:
                     center=(windowWidth - windowWidth / 16, windowHeight - windowHeight / 50))
                 screen.blit(cancel, cancel_tb)
                 if pygame.mouse.get_pressed()[0]:
+                    pygame.mixer.Sound.play(select_sound)
                     updateTurnState(0)
         showMenuButton(check=True)
 

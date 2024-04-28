@@ -20,4 +20,5 @@ class Player:
         # 1 - AI
         # 2 - None
         self.ready = ready
+        self.standing = 9
         allPlayers.append(self)

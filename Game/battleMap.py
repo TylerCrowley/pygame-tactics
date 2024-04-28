@@ -233,4 +233,6 @@ def advance():
 
 def updatePosition(x1, y1, x2, y2):
     theMap[x2][y2].troop = theMap[x1][y1].troop
+    theMap[x2][y2].troop.currentX = x2
+    theMap[x2][y2].troop.currentY = y2
     theMap[x1][y1].troop = None
