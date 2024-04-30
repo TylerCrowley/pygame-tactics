@@ -42,7 +42,8 @@ mapLevels = [
 ]
 
 theMap = []
-
+troop1 = None
+troop2 = None
 
 def createMap(units, p1, p2, p3, p4):
     global theMap
@@ -211,14 +212,31 @@ def advance():
     global turn
     global upNext
     global upNow
+    troopTotal = 0
     if len(turn) == 0:
         for r in range(len(theMap)):
             for c in range(len(theMap[r])):
                 if theMap[r][c].troop:
+                    troopTotal += 1
                     theMap[r][c].troop.currentInitiative += theMap[r][c].troop.stats['initiative']
                     if theMap[r][c].troop.currentInitiative >= 50:
-                        theMap[r][c].troop.currentInitiative = theMap[r][c].troop.currentInitiative % 50
+                        theMap[r][c].troop.currentInitiative = theMap[r][c].troop.currentInitiative - 50
                         turn.append(theMap[r][c].troop)
+        if troopTotal == 2:
+            global troop1
+            global troop2
+            for r in range(len(theMap)):
+                for c in range(len(theMap[r])):
+                    if theMap[r][c].troop:
+                        if not troop1:
+                            troop1 = theMap[r][c].troop
+                        elif not troop2:
+                            troop2 = theMap[r][c].troop
+                        else:
+                            troop1, troop2 = troop2, troop1
+            upNow = troop1
+            upNext = troop2
+            return upNow, upNext
         if len(turn) > 0:
             random.shuffle(turn)
             upNow = turn.pop()
@@ -232,7 +250,8 @@ def advance():
 
 
 def updatePosition(x1, y1, x2, y2):
-    theMap[x2][y2].troop = theMap[x1][y1].troop
-    theMap[x2][y2].troop.currentX = x2
-    theMap[x2][y2].troop.currentY = y2
-    theMap[x1][y1].troop = None
+    if theMap[x1][y1].troop:
+        theMap[x1][y1].troop.currentX = x2
+        theMap[x1][y1].troop.currentY = y2
+        theMap[x2][y2].troop = theMap[x1][y1].troop
+        theMap[x1][y1].troop = None

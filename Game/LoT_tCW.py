@@ -1501,6 +1501,16 @@ def showAction(troop, act):
             mouseY -= cameraCenter
             if actionSurface.get_width() / 33 * (x - 1) <= mouseX <= actionSurface.get_width() / 33 * x and actionSurface.get_width() / 33 * (y - 1) <= mouseY <= actionSurface.get_width() / 33 * y:
                 effectSpaces = action.getArea(x, y, act.area - 1)
+                if abs(troop.currentX - x) > abs(troop.currentY - y):
+                    if troop.currentX > x:
+                        troop.facing = 1
+                    elif troop.currentX < x:
+                        troop.facing = 2
+                elif abs(troop.currentX - x) < abs(troop.currentY - y):
+                    if troop.currentY > y:
+                        troop.facing = 3
+                    elif troop.currentY < y:
+                        troop.facing = 0
                 for effectSpace in effectSpaces:
                     xz, yz = effectSpace
                     actionSurface.blit(actionEffect, (actionSurface.get_width() / 33 * (xz - 1), actionSurface.get_height() / 33 * (yz - 1)))
@@ -1525,22 +1535,54 @@ def takeTurn(currentTurn):
     global turnState
     global center
     if turnState == 0:
-        center = currentTurn.currentY
+        HP_B = text(windowWidth / 35).render(str(currentTurn.stats['health']) + " HP", False, 'Black')
+        HP_tb_B = HP_B.get_rect(
+            center=(int(windowWidth / (4 / 3) - windowWidth / 64) + int(windowWidth / 512),
+                    int(windowHeight / (12 / 11)) + int(windowWidth / 512)))
+        HP = text(windowWidth / 35).render(str(currentTurn.stats['health']) + " HP", False, 'White')
+        HP_tb = HP.get_rect(
+            center=(int(windowWidth / (4 / 3) - windowWidth / 64), int(windowHeight / (12 / 11))))
+        pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
+                         HP_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                         border_radius=int(windowWidth / 100))
+        screen.blit(HP_B, HP_tb_B)
+        screen.blit(HP, HP_tb)
+
         pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
                          Rect((int(windowWidth / 3), int(windowHeight / (6 / 5))),
                               (int(windowWidth / 3), int(windowHeight / 6))), border_radius=int(windowWidth / 100))
-        unitName_B = text(windowWidth / 35).render(currentTurn.name, False, 'Black')
+        unitName_B = text(windowWidth / 30).render(currentTurn.name, False, 'Black')
         unitName_tb_B = unitName_B.get_rect(
             center=(int(windowWidth / 2) + int(windowWidth / 512),
-                    int(windowHeight / (6 / 5)) - int(windowWidth / 64) + int(windowWidth / 512)))
-        unitName = text(windowWidth / 35).render(currentTurn.name, False, 'White')
+                    int(windowHeight / (4 / 3)) + int(windowWidth / 64) + int(windowWidth / 512)))
+        unitName = text(windowWidth / 30).render(currentTurn.name, False, 'White')
         unitName_tb = unitName.get_rect(
-            center=(int(windowWidth / 2), int(windowHeight / (6 / 5)) - int(windowWidth / 64)))
+            center=(int(windowWidth / 2), int(windowHeight / (4 / 3)) + int(windowWidth / 64)))
         pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
                          unitName_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
                          border_radius=int(windowWidth / 100))
         screen.blit(unitName_B, unitName_tb_B)
         screen.blit(unitName, unitName_tb)
+
+        fullStats_B = text(windowWidth / 35).render("Stats", False, 'Black')
+        fullStats_tb_B = fullStats_B.get_rect(
+            center=(int(windowWidth / 4 + windowWidth / 64) + int(windowWidth / 512),
+                    int(windowHeight / (12 / 11)) + int(windowWidth / 512)))
+        fullStats = text(windowWidth / 35).render("Stats", False, 'White')
+        fullStats_tb = fullStats.get_rect(
+            center=(int(windowWidth / 4 + windowWidth / 64), int(windowHeight / (12 / 11))))
+
+        if fullStats_tb.collidepoint(pygame.mouse.get_pos()):
+            pygame.draw.rect(screen, 'Black', fullStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=int(windowWidth / 100))
+            if pygame.mouse.get_pressed()[0]:
+                showUnitStats(list(units.keys())[list(units.values()).index(currentTurn)], army.armies[currentTurn.allegiance].color)
+        else:
+            pygame.draw.rect(screen, army.armies[currentTurn.allegiance].color,
+                             fullStats_tb.inflate(int(windowWidth / 128), int(windowWidth / 128)),
+                             border_radius=int(windowWidth / 100))
+        screen.blit(fullStats_B, fullStats_tb_B)
+        screen.blit(fullStats, fullStats_tb)
 
         if currentTurn.moved:
             move = text(windowWidth / 30).render('Move', False, army.armies['None'].color)
@@ -1616,7 +1658,7 @@ def takeTurn(currentTurn):
         global effects
         effectFrame += 1
         if effectFrame < 60:
-            screen.blit(actions.actionSprite.playAnimation(effects, int(effectFrame / 12), battleMap), (0, cameraCenter))
+            screen.blit(actions.actionSprite.playAnimation(effects, int(effectFrame / 12), battleMap, heal=actions.damage <= 0), (0, cameraCenter))
         else:
             if effectFrame == 60:
                 damageScreen = actions.doAction(effects, currentTurn, battleMap)
@@ -1668,6 +1710,9 @@ while running:
             gameState = 6
             continue
 
+        nowGo, nextGo = advance()
+        center = nowGo.currentY
+
         currentStep = steps[int((currentFrame % 60) / 15)]
         troopMap = renderMap(battleMap, currentStep)
         battleMap = pygame.transform.scale(battleMap, (windowWidth, windowWidth))
@@ -1681,17 +1726,16 @@ while running:
         screen.blit(battleMap, (0, cameraCenter))
         screen.blit(troopMap, (0, cameraCenter))
 
-        nowGo, nextGo = advance()
-        showNext(nextGo)
         currentPlayer = None
         for controller in players.values():
             if controller.faction == army.armies[nowGo.allegiance]:
                 currentPlayer = controller
                 break
+        showNext(nextGo)
         if currentPlayer.controller == 0:
             takeTurn(nowGo)
         elif currentPlayer.controller == 1:
-            enemyAI.takeTurn(nowGo, nextGo)
+            enemyAI.takeTurn(nowGo, screen, cameraCenter, troopMap)
         else:
             continue
 

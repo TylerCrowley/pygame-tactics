@@ -50,7 +50,7 @@ class ActionSprite:
         self.frame4 = pygame.image.load('Assets/Sprite_Sheets/Actions/' + file + '/4.png').convert_alpha()
         self.frame5 = pygame.image.load('Assets/Sprite_Sheets/Actions/' + file + '/5.png').convert_alpha()
 
-    def playAnimation(self, spaces, frame, maps):
+    def playAnimation(self, spaces, frame, maps, heal=False):
         animationSurface = maps.copy()
         animationSurface.fill(Color(0, 0, 0, 0))
         frames = []

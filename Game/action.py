@@ -20,6 +20,7 @@ class Action:
         damageSurface.fill(Color(0, 0, 0, 0))
         for space in spaces:
             x, y = space
+            damageText = None
             if battleMap.theMap[x][y].troop:
                 if self.damage > 0:
                     if battleMap.theMap[x][y].troop != currentUnit:
@@ -27,9 +28,10 @@ class Action:
                         damageText = text(damageSurface.get_width() / 80).render(str(dealt), False, 'Black')
                 else:
                     dealt = battleMap.theMap[x][y].troop.getDamaged(self.damage, self.accuracy, self.damageType)
-                    damageText = text(damageSurface.get_width() / 80).render(str(dealt), False, 'White')
-                box = damageText.get_rect(center=(damageSurface.get_width() / 33 * (x - 0.5), damageSurface.get_height() / 33 * (y - 1)))
-                damageSurface.blit(damageText, box)
+                    damageText = text(damageSurface.get_width() / 80).render(str(abs(dealt)), False, 'White')
+                if damageText:
+                    box = damageText.get_rect(center=(damageSurface.get_width() / 33 * (x - 0.5), damageSurface.get_height() / 33 * (y - 1)))
+                    damageSurface.blit(damageText, box)
         return damageSurface
 
 
