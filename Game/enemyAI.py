@@ -1,8 +1,5 @@
-import time
 import pygame
-from pygame.locals import *
 import battleMap
-import unit
 import action
 import random
 import army
@@ -99,7 +96,7 @@ def playEffect():
     global damageScreen
     effectFrame += 1
     if effectFrame < 60:
-        screen.blit(chosenAction.actionSprite.playAnimation(effectSpaces, int(effectFrame / 12), troopMap, heal=chosenAction.damage <= 0), (0, cameraCenter))
+        screen.blit(chosenAction.actionSprite.playAnimation(effectSpaces, int(effectFrame / 12), troopMap), (0, cameraCenter))
     elif effectFrame == 60:
         damageScreen = chosenAction.doAction(effectSpaces, currentUnit, troopMap)
     elif effectFrame < 120:
@@ -116,14 +113,12 @@ def takeTurn(currUnit, display, center, maps):
     global cameraCenter
     cameraCenter = center
     global troopMap
-    troopMap = maps
+    troopMap = maps.copy()
     global chosenAction
     global effectSpaces
     global effectFrame
     global state
     global damageScreen
-    # Choose attack or ability
-
     unitName_B = font.text(screen.get_width() / 30).render(currentUnit.name, False, 'Black')
     unitName_tb_B = unitName_B.get_rect(
         center=(int(screen.get_width() / 2) + int(screen.get_width() / 512),
@@ -172,5 +167,3 @@ def takeTurn(currUnit, display, center, maps):
         currentUnit = None
         damageScreen = None
         battleMap.nextTroop()
-    # Find nearest enemy to attack
-    # if you can't find one, move and try again

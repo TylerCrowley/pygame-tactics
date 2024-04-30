@@ -1,4 +1,3 @@
-import pygame
 from pygame.locals import *
 from font import *
 import sprite
@@ -47,4 +46,3 @@ def getArea(currentX, currentY, distance):
         if currentY < 33:
             spaces.update(getArea(currentX, currentY + 1, distance - 1))
     return spaces
-

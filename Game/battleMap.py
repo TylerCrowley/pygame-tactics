@@ -1,5 +1,3 @@
-import pygame
-from pygame.locals import *
 import tile
 import random
 
@@ -44,6 +42,10 @@ mapLevels = [
 theMap = []
 troop1 = None
 troop2 = None
+upNext = None
+upNow = None
+turn = []
+
 
 def createMap(units, p1, p2, p3, p4):
     global theMap
@@ -195,11 +197,6 @@ def renderMap(mapSurface, step):
     return newSurface
 
 
-upNext = None
-upNow = None
-turn = []
-
-
 def nextTroop():
     global turn
     global upNext
@@ -242,7 +239,6 @@ def advance():
             upNow = turn.pop()
         if len(turn) > 0:
             upNext = turn.pop()
-
     if len(turn) > 0:
         return upNow, upNext
     else:

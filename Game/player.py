@@ -1,7 +1,3 @@
-import pygame
-from pygame.locals import *
-import army
-
 allPlayers = []
 
 
