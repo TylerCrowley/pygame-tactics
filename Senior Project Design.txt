@@ -1,3 +1,57 @@
+Presentation Outline:
+x Background / Why 
+x Idea / Inspiration
+x Python / Pygame / SDL
+x The Game
+x Gameplay
+x Datasheets
+- The Code
+- What I Liked
+- What I'd Change
+- Key Takeaways
+
+
+Paper Outline:
+- Why did I do this?
+	- Creation
+	- Dan
+	- RPG Maker
+	- Java Quest
+- Python / pygame
+	- Simple
+	- Quirky
+	- Maybe the wrong engine for this game
+- The Game
+- The Good
+	- Handling large groups of data
+	- Sensible object interactions
+	- Flexibility
+- The Bad
+	- Lot's of high hopes and far too large of a scope
+	- Poorly optimized
+- The Ugly
+	- Bloated
+	- Readibility
+	- Resolution issues
+- Concluding Thoughts
+
+
+Lines of Code:
+action.py = 49
+army.py = 14
+battleMap.py = 254
+enemyAI.py = 170
+font.py = 6
+LoT_tCW.py = 1716
+player.py = 21
+screenEffects.py = 32
+sprite.py = 70
+tile.py = 5
+unit.py = 97
+
+TOTAL = 2434
+
+
 Senior Project Design:
 
 The board is a 2D array, each cell holds its pertinent information
